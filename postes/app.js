@@ -2,7 +2,7 @@
 // Tela, mapa, GPS, fotos e armazenamento no aparelho. Cálculos em geo.js.
 (function () {
   "use strict";
-  var VERSAO = "1.0 (20/12/2026)";
+  var VERSAO = "1.1 (20/12/2026)";
   var G = window.GEO;
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -961,11 +961,43 @@
   ligaCfg("#cfgFotos", "fotosBackup", function (e) { return e.checked; });
   $("#bLimpaTiles").onclick = async function () { if (!confirm("Apagar o mapa guardado? Os pontos e as fotos não são apagados.")) return; await DB.clear("tiles"); renderConfig(); toast("Mapa guardado apagado."); };
 
+  // ---------------- Instalar no celular ----------------
+  var pedidoInstalar = null;
+  function instalado() { return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true; }
+  function mostraInstalar() {
+    var box = $("#instalarBox");
+    if (instalado()) { box.hidden = true; return; }
+    box.hidden = false;
+    var android = /Android/i.test(navigator.userAgent), dentroDeApp = /; wv\)|FBAN|FBAV|Instagram|WhatsApp/i.test(navigator.userAgent);
+    $("#bInstalar").hidden = !pedidoInstalar;
+    $("#bAbrirChrome").hidden = !!pedidoInstalar || !android;
+    $("#bCopiarEnd").hidden = !!pedidoInstalar;
+    if (pedidoInstalar) $("#instalarTxt").textContent = "Toque no botão para pôr o ícone na tela inicial. Depois abra sempre pelo ícone, com ou sem internet.";
+    else if (android) $("#instalarTxt").textContent = (dentroDeApp ? "Você abriu o link dentro de outro app, que não deixa instalar. " : "Se o botão de instalar não aparecer, ") +
+      "toque em Abrir no Chrome e, lá, no menu ⋮, escolha Adicionar à tela inicial ou Instalar app.";
+    else $("#instalarTxt").textContent = "Abra este endereço no Chrome do celular e use o menu ⋮ > Adicionar à tela inicial.";
+  }
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); pedidoInstalar = e; mostraInstalar(); });
+  window.addEventListener("appinstalled", function () { pedidoInstalar = null; $("#instalarBox").hidden = true; toast("App instalado. Abra pelo ícone Postes na tela inicial.", 4000); });
+  $("#bInstalar").onclick = async function () {
+    if (!pedidoInstalar) return mostraInstalar();
+    var p = pedidoInstalar; pedidoInstalar = null;
+    p.prompt();
+    try { var r = await p.userChoice; if (r && r.outcome === "accepted") $("#instalarBox").hidden = true; else mostraInstalar(); } catch (e) { mostraInstalar(); }
+  };
+  function enderecoApp() { return location.href.split("#")[0].split("?")[0]; }
+  $("#bAbrirChrome").onclick = function () {
+    var u = enderecoApp();
+    location.href = "intent://" + u.replace(/^https:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(u) + ";end";
+  };
+  $("#bCopiarEnd").onclick = function () { copiar(enderecoApp()); };
+
   // ---------------- Início ----------------
   if (!window.isSecureContext) { var av = $("#aviso"); av.hidden = false; av.textContent = "Abra este app pelo endereço https para o GPS funcionar. Aberto como arquivo, o Chrome bloqueia a localização."; }
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
   window.addEventListener("hashchange", verificaLink);
   renderObras();
   verificaLink();
+  mostraInstalar();
   window.__postes = { G: G, DB: DB, get obra() { return obra; }, abrirObra: abrirObra, novoPonto: novoPonto, mostra: mostra, gps: gps, carimbar: carimbar, fotosCache: function () { return fotosCache; } };
 })();
