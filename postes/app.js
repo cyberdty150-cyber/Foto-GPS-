@@ -292,7 +292,8 @@
   }
   function initMapa() {
     if (mapa) return;
-    mapa = L.map("map", { zoomControl: false, maxZoom: 21, minZoom: 3, worldCopyJump: true }).setView([-11.72, -62.31], 13);
+    mapa = L.map("map", { zoomControl: false, attributionControl: false, maxZoom: 21, minZoom: 3, worldCopyJump: true }).setView([-11.72, -62.31], 13);
+    L.control.attribution({ position: "topleft", prefix: '<a href="https://leafletjs.com">Leaflet</a>' }).addTo(mapa);
     L.control.scale({ imperial: false, position: "topleft", maxWidth: 140 }).addTo(mapa);
     criaCamadas();
     usaCamada(cfg.camada);
@@ -381,7 +382,7 @@
       el.innerHTML = 'GPS <span class="' + classePrec(p.acc) + '">±' + Math.round(p.acc) + " m</span>" + (idade > 8 ? " · sem atualizar há " + idade + " s" : "") +
         (p.alt != null ? " · alt. " + Math.round(p.alt) + " m" : "");
     } else el.textContent = gps.erro ? msgErroGPS(gps.erro) : "GPS: procurando sinal…";
-    var ref = modoMira ? (function () { var c = mapa.getCenter(); return { lat: c.lat, lon: c.lng }; })() : p;
+    var ref = modoMira ? pontoMira() : p;
     var live = "";
     if (at && ref) {
       var inv = G.inverse(at.lat, at.lon, ref.lat, ref.lon), tot = G.rede(obra).total;
@@ -390,16 +391,23 @@
     $("#liveLinha").textContent = live;
     $("#origemLinha").textContent = obra.pontos.length ? (at ? "O próximo ponto liga no " + G.rotulo(at) + ". Toque num ponto do mapa para mudar." : "O próximo ponto começa um trecho novo.") : "Marque o primeiro ponto (ex.: poste de derivação).";
   }
+  // posição exata do centro da cruz na tela (a cruz fica no meio da parte visível, acima do painel)
+  function pontoMira() {
+    var r = $("#mira .cruz").getBoundingClientRect(), m = $("#map").getBoundingClientRect();
+    var ll = mapa.containerPointToLatLng([r.left + r.width / 2 - m.left, r.top + r.height / 2 - m.top]);
+    return { lat: ll.lat, lon: ll.lng };
+  }
   function setMira(on, quieto) {
     modoMira = on;
+    if (on) document.documentElement.style.setProperty("--painelh", ($(".painel").offsetHeight || 130) + "px");
     $("#mira").hidden = !on; $("#botoesMarcar").hidden = on; $("#botoesMira").hidden = !on;
     if (!quieto) atualizaPainel();
   }
   $("#bMarcarMapa").onclick = function () { setMira(true); toast("Arraste o mapa até a mira ficar em cima do local."); };
   $("#bMiraCancela").onclick = function () { setMira(false); };
   $("#bMiraOk").onclick = function () {
-    var c = mapa.getCenter(); setMira(false);
-    novoPonto({ lat: c.lat, lon: c.lng, acc: null, alt: null }, "mapa");
+    var c = pontoMira(); setMira(false);
+    novoPonto({ lat: c.lat, lon: c.lon, acc: null, alt: null }, "mapa");
   };
   $("#bMarcarGPS").onclick = function () { medir(function (m) { novoPonto(m, "gps"); }); };
 
