@@ -43,6 +43,14 @@
 <section id="vMapa" class="view full" hidden>
   <div id="map"></div>
   <div id="mira" hidden><div class="cruz"></div></div>
+  <div id="semMapaAviso" class="mapaviso" hidden>Sem mapa de fundo. <button id="bVoltaSat" type="button">Ver satélite</button></div>
+  <div id="camadaMenu" class="camadamenu" hidden>
+    <button type="button" data-camada="sat">🛰 Satélite</button>
+    <button type="button" data-camada="ruas">🛣 Ruas</button>
+    <button type="button" data-camada="nada">▦ Sem mapa (só os pontos)</button>
+    <button type="button" data-camada="pers" hidden>Mapa personalizado</button>
+  </div>
+  <div id="tileAviso" class="mapaviso" hidden></div>
   <div class="mapbtns">
     <button id="bCamada" class="fab" aria-label="Trocar mapa">🗺</button>
     <button id="bCentro" class="fab" aria-label="Ir para minha posição">◎</button>

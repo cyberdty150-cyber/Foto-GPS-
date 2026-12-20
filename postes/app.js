@@ -2,7 +2,7 @@
 // Tela, mapa, GPS, fotos e armazenamento no aparelho. Cálculos em geo.js.
 (function () {
   "use strict";
-  var VERSAO = "1.1 (20/12/2026)";
+  var VERSAO = "1.2 (20/12/2026)";
   var G = window.GEO;
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -282,11 +282,15 @@
       { id: "osm", maxNativeZoom: 19, maxZoom: 21, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
     camadas.nada = L.layerGroup();
     camadas.pers = cfg.url && /^https:\/\/.+\{z\}.+\{x\}.+\{y\}/.test(cfg.url) ? new TileCache(cfg.url, { id: "pers", maxNativeZoom: 19, maxZoom: 21, attribution: "Mapa personalizado" }) : null;
+    [camadas.sat, camadas.ruas, camadas.pers].forEach(function (l) { if (l) ligaAvisoTiles(l); });
   }
   function usaCamada(nome) {
     if (!camadas[nome]) nome = "sat";
-    if (camadaAtual) mapa.removeLayer(camadas[camadaAtual]);
+    if (camadaAtual && camadas[camadaAtual]) mapa.removeLayer(camadas[camadaAtual]);
     camadas[nome].addTo(mapa); camadaAtual = nome;
+    $("#semMapaAviso").hidden = nome !== "nada";
+    $("#tileAviso").hidden = true; falhasTile = 0; okTile = 0;
+    $$("#camadaMenu [data-camada]").forEach(function (b) { b.classList.toggle("on", b.dataset.camada === nome); b.hidden = b.dataset.camada === "pers" && !camadas.pers; });
     var g = $("#map"); g.style.background = nome === "nada" ? "repeating-linear-gradient(0deg,#e8ece9 0 39px,#cfd8d3 39px 40px),repeating-linear-gradient(90deg,#e8ece9 0 39px,#cfd8d3 39px 40px)" : "#d9dfdc";
     if (nome === "nada") g.style.backgroundBlendMode = "multiply";
   }
@@ -300,6 +304,7 @@
     grupoVaos = L.layerGroup().addTo(mapa);
     grupoRede = L.layerGroup().addTo(mapa);
     mapa.on("zoomend", function () { desenhar(); });
+    mapa.on("click movestart", function () { $("#camadaMenu").hidden = true; });
     mapa.on("move", function () { if (modoMira) atualizaPainel(); });
     enquadrar(true);
   }
@@ -311,12 +316,24 @@
   }
   $("#bEnquadrar").onclick = function () { if (obra.pontos.length) enquadrar(); else toast("A obra ainda não tem pontos."); };
   $("#bCentro").onclick = function () { if (gps.pos) mapa.setView([gps.pos.lat, gps.pos.lon], Math.max(mapa.getZoom(), 18)); else toast(msgErroGPS(gps.erro) || "Esperando o GPS…"); };
-  $("#bCamada").onclick = function () {
-    var ordem = ["sat", "ruas", "nada"].concat(camadas.pers ? ["pers"] : []);
-    var nx = ordem[(ordem.indexOf(camadaAtual) + 1) % ordem.length];
-    usaCamada(nx);
-    toast({ sat: "Satélite", ruas: "Ruas", nada: "Sem mapa: só os pontos", pers: "Mapa personalizado" }[nx]);
-  };
+  // Escolha do mapa de fundo: menu com as opções, e a escolha fica guardada
+  $("#bCamada").onclick = function () { var m = $("#camadaMenu"); m.hidden = !m.hidden; };
+  $$("#camadaMenu [data-camada]").forEach(function (b) {
+    b.onclick = function () { cfg.camada = b.dataset.camada; salvaCfg(); usaCamada(cfg.camada); $("#camadaMenu").hidden = true; };
+  });
+  $("#bVoltaSat").onclick = function () { cfg.camada = "sat"; salvaCfg(); usaCamada("sat"); };
+  // Aviso quando o mapa não chega (sem internet ou servidor fora)
+  var falhasTile = 0, okTile = 0;
+  function ligaAvisoTiles(layer) {
+    layer.on("tileload", function () { okTile++; $("#tileAviso").hidden = true; });
+    layer.on("tileerror", function () {
+      falhasTile++;
+      if (falhasTile >= 6 && okTile === 0) {
+        var a = $("#tileAviso"); a.hidden = false;
+        a.textContent = navigator.onLine ? "O mapa não carregou. Confira a internet e escolha Satélite de novo no botão do mapa." : "Sem internet: só aparece o mapa que já foi aberto antes. Os pontos e o GPS funcionam.";
+      }
+    });
+  }
   var semAutoCentro = false;
   function desenhaEu() {
     var p = gps.pos; if (!p) return;
