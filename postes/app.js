@@ -2,7 +2,7 @@
 // Tela, mapa, GPS, fotos e armazenamento no aparelho. Cálculos em geo.js.
 (function () {
   "use strict";
-  var VERSAO = "1.6 (20/12/2026)";
+  var VERSAO = "1.7 (20/12/2026)";
   var G = window.GEO;
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -49,6 +49,15 @@
       count: function (s) { return run(s, "readonly", function (st) { return st.count(); }); },
       clear: function (s) { return run(s, "readwrite", function (st) { return st.clear(); }); },
       porObra: function (obraId) { return run("fotos", "readonly", function (st) { return st.index("obra").getAll(obraId); }); },
+      apagaPrefixo: function (pre) {
+        return open().then(function (db) {
+          return new Promise(function (res, rej) {
+            var tx = db.transaction("tiles", "readwrite"), c = 0;
+            tx.objectStore("tiles").openCursor(IDBKeyRange.bound(pre, pre + "\uffff")).onsuccess = function (e) { var cur = e.target.result; if (cur) { cur.delete(); c++; cur.continue(); } };
+            tx.oncomplete = function () { res(c); }; tx.onerror = function () { rej(tx.error); };
+          });
+        });
+      },
       apagaVelhos: function (n) {
         return open().then(function (db) {
           return new Promise(function (res, rej) {
@@ -252,7 +261,7 @@
   // Busca um quadro do mapa: primeiro o guardado no celular, depois a internet (guarda o que vier).
   // Devolve { blob, nd } onde nd = imagem "Map data not yet available" (o satélite não tem esse zoom ali).
   function obterQuadro(layer, z, x, y) {
-    var url = layer.getTileUrl({ x: x, y: y, z: z }), k = layer.options.id + "/" + z + "/" + x + "/" + y;
+    var url = urlQuadro(layer, z, x, y), k = layer.options.id + "/" + z + "/" + x + "/" + y;
     return DB.get("tiles", k).catch(function () { return null; }).then(function (rec) {
       var velho = rec && Date.now() - rec.t > 45 * 864e5;
       if (rec && (!velho || !navigator.onLine)) {
@@ -273,6 +282,10 @@
         })
         .catch(function () { clearTimeout(to); return rec ? { blob: rec.blob, nd: !!rec.nd } : null; });
     });
+  }
+  function urlQuadro(layer, z, x, y) {
+    var o = layer.options, sub = o.subdomains || "abc";
+    return L.Util.template(layer._url, L.extend({ z: z, x: x, y: y, r: "", s: sub[Math.abs(x + y) % sub.length] }, o));
   }
   // O satélite manda uma imagem cinza clara escrita "Map data not yet available" onde não tem foto naquele zoom.
   function semDados(blob) {
@@ -295,7 +308,7 @@
   }
   var TileCache = L.TileLayer.extend({
     createTile: function (coords, done) {
-      var img = document.createElement("img"), layer = this, fim = false, url = this.getTileUrl(coords);
+      var img = document.createElement("img"), layer = this, fim = false, url = urlQuadro(this, coords.z, coords.x, coords.y);
       img.alt = ""; img.setAttribute("role", "presentation");
       img.onload = function () { if (img._obj) URL.revokeObjectURL(img._obj); if (!fim) { fim = true; done(null, img); } };
       img.onerror = function () { if (!fim) { fim = true; done(new Error("quadro"), img); } };
@@ -322,8 +335,9 @@
     }).catch(function () {});
   }
   function criaCamadas() {
+    try { if (!localStorage.getItem("postes-tiles17")) DB.apagaPrefixo("esri/").then(function () { localStorage.setItem("postes-tiles17", "1"); }).catch(function () {}); } catch (e) {}
     camadas.sat = new TileCache("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      { id: "esri", maxNativeZoom: 19, maxZoom: 21, verificaVazio: true, attribution: "Satélite: Esri, Maxar, Earthstar Geographics" });
+      { id: "esri2", maxNativeZoom: 19, maxZoom: 21, verificaVazio: true, attribution: "Satélite: Esri, Maxar, Earthstar Geographics" });
     camadas.ruas = new TileCache("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       { id: "osm", maxNativeZoom: 19, maxZoom: 21, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
     camadas.nada = L.layerGroup();
