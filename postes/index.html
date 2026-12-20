@@ -137,10 +137,11 @@
     <h2>Marcação pelo GPS</h2>
     <label for="cfgMedia">Tempo de leitura em cada ponto</label>
     <select id="cfgMedia"><option value="5">5 segundos</option><option value="10">10 segundos</option><option value="20">20 segundos</option><option value="30">30 segundos</option><option value="60">60 segundos</option></select>
-    <label for="cfgPrec">Avisar quando a precisão for pior que</label>
-    <select id="cfgPrec"><option value="3">3 m</option><option value="5">5 m</option><option value="8">8 m</option><option value="10">10 m</option><option value="15">15 m</option></select>
+    <label for="cfgPrec">Precisão exigida para marcar</label>
+    <select id="cfgPrec"><option value="1">1 m (só com receptor GNSS externo)</option><option value="2">2 m</option><option value="3">3 m</option><option value="5">5 m</option><option value="8">8 m</option><option value="10">10 m</option><option value="15">15 m</option></select>
     <label for="cfgFmt">Coordenadas na tela</label>
     <select id="cfgFmt"><option value="dec">Graus decimais</option><option value="dms">Graus, minutos e segundos</option><option value="utm">UTM (SIRGAS 2000)</option></select>
+    <label class="chk"><input type="checkbox" id="cfgExigir"> Só marcar quando chegar na precisão exigida</label>
     <label class="chk"><input type="checkbox" id="cfgTela"> Manter a tela acesa com a obra aberta</label>
   </section>
   <section>
@@ -164,6 +165,7 @@
   <section>
     <h2>Sobre a precisão</h2>
     <p class="hint">GPS de celular erra em geral de 3 a 5 m em céu aberto, e mais perto de árvores, casas e morros. Ficar parado alguns segundos em cada ponto ajuda a firmar a posição, mas não chega à precisão de um GPS de topografia (RTK). Cada ponto guarda a precisão informada pelo celular. As distâncias são calculadas no elipsoide (WGS84/SIRGAS 2000), com erro de cálculo abaixo de 1 mm; o erro que importa é o do GPS. Para projeto na Energisa, confira medidas críticas com trena ou topografia.</p>
+    <p class="hint">Para chegar perto de 1 m: marque em céu aberto, longe de árvores e do carro, com o celular parado na mão e em 20 a 60 segundos de leitura. Em Configurações do Android > Localização, deixe a precisão do Google ligada. Para menos de 1 m é preciso um receptor GNSS externo (RTK) ligado ao celular por Bluetooth e configurado como local fictício nas opções do desenvolvedor do Android; o app usa a posição que o Android entregar, então funciona com ele sem mudar nada.</p>
     <p class="hint">Mapas: satélite Esri (Esri, Maxar, Earthstar Geographics) e ruas OpenStreetMap (© colaboradores do OpenStreetMap). Biblioteca de mapa Leaflet (licença BSD). Versão <span id="versao"></span>.</p>
   </section>
 </main>

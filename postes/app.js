@@ -2,7 +2,7 @@
 // Tela, mapa, GPS, fotos e armazenamento no aparelho. Cálculos em geo.js.
 (function () {
   "use strict";
-  var VERSAO = "1.4 (20/12/2026)";
+  var VERSAO = "1.5 (20/12/2026)";
   var G = window.GEO;
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -62,10 +62,12 @@
   })();
 
   // ---------------- Configurações ----------------
-  var CFG0 = { media: 10, prec: 5, fmt: "dec", tela: true, camada: "sat", url: "", limite: 5000, fotosBackup: true };
+  var CFG0 = { media: 30, prec: 3, exigir: true, fmt: "dec", tela: true, camada: "sat", url: "", limite: 5000, fotosBackup: true, v: 2 };
   var cfg = Object.assign({}, CFG0);
   try { Object.assign(cfg, JSON.parse(localStorage.getItem("postes-cfg") || "{}")); } catch (e) { /* configuração padrão */ }
+  if (!(cfg.v >= 2)) { cfg.media = Math.max(cfg.media || 0, 30); cfg.prec = Math.min(cfg.prec || 3, 3); cfg.exigir = true; cfg.v = 2; }
   function salvaCfg() { try { localStorage.setItem("postes-cfg", JSON.stringify(cfg)); } catch (e) { /* sem espaço */ } }
+  function prec(v) { return v == null ? "?" : v < 10 ? v.toFixed(1).replace(".", ",") : String(Math.round(v)); }
   function fmtCoord(p) { return cfg.fmt === "utm" ? "UTM " + G.fmtUTM(p) : cfg.fmt === "dms" ? G.fmtDMS(p) : G.fmtDec(p); }
 
   // ---------------- Estado ----------------
@@ -445,17 +447,24 @@
       var h = "";
       if (!am.length) h = "Esperando o sinal do GPS… " + esc(msgErroGPS(gps.erro));
       else {
-        var ag = am[am.length - 1];
-        h = "Leituras: <b>" + am.length + "</b> em " + Math.round(el / 1000) + " s<br>Precisão agora: <b>±" + Math.round(ag.acc) + " m</b><br>Precisão da média: <b>±" + Math.round(m.acc) + " m</b>" +
-          (m.disp != null ? "<br>Espalhamento das leituras: " + m.disp.toFixed(1).replace(".", ",") + " m" : "");
-        if (el >= dur && m.acc > cfg.prec) h += '<br><span style="color:var(--warn)">A precisão está pior que ' + cfg.prec + " m. Espere mais um pouco em céu aberto ou use assim mesmo.</span>";
+        var ag = am[am.length - 1], bom = m.acc <= cfg.prec;
+        h = "Leituras usadas: <b>" + m.n + "</b> de " + am.length + " em " + Math.round(el / 1000) + " s<br>Precisão agora: <b>±" + prec(ag.acc) + " m</b><br>Precisão da média: <b style=\"color:" + (bom ? "var(--acc2)" : "var(--warn)") + "\">±" + prec(m.acc) + " m</b> (pedida: " + cfg.prec + " m)" +
+          (m.disp != null ? "<br>Espalhamento das leituras: " + prec(m.disp) + " m" : "");
+        if (!bom) h += '<br><span style="color:var(--warn)">Ainda pior que ' + cfg.prec + " m. Fique parado em céu aberto, longe de árvores e do carro.</span>";
+        else if (el < dur) h += "<br>Precisão boa. Continuando a leitura até " + cfg.media + " s para firmar.";
       }
       $("#mInfo").innerHTML = h;
+      var ok = m && (!cfg.exigir || m.acc <= cfg.prec);
       $("#bMediaOk").disabled = !m;
-      if (el >= dur && m && am.length >= 3 && m.acc <= cfg.prec) fim();
+      $("#bMediaOk").textContent = !m ? "Usar esta posição" : ok ? "Usar esta posição (±" + prec(m.acc) + " m)" : "Usar assim mesmo (±" + prec(m.acc) + " m)";
+      if (el >= dur && m && m.n >= 3 && m.acc <= cfg.prec) fim();
     }
     function fim() { var m = G.media(am); limpa(); dlg.close(); if (m) cb(m); }
-    $("#bMediaOk").onclick = fim;
+    $("#bMediaOk").onclick = function () {
+      var m = G.media(am);
+      if (m && cfg.exigir && m.acc > cfg.prec && !confirm("A precisão está em ±" + prec(m.acc) + " m, pior que os " + cfg.prec + " m pedidos. Marcar assim mesmo? O ponto fica gravado com essa precisão.")) return;
+      fim();
+    };
     $("#bMediaCancela").onclick = function () { limpa(); dlg.close(); };
     dlg.onclose = function () { if (!acabou) limpa(); };
     upd();
@@ -583,7 +592,7 @@
       var i = r.info[p.id], b = document.createElement("button"), nf = (fotosCache[p.id] || []).length;
       b.className = "pt";
       var sub = [i.pai ? "desde " + G.rotulo(i.pai) : "início", i.derivacao ? "derivação" : (i.deflexao != null && i.deflexao >= 1 ? "ângulo " + Math.round(i.deflexao) + "°" : ""),
-        p.acc != null ? "±" + Math.round(p.acc) + " m" : origemTxt(p.origem), nf ? "📷 " + nf : "", p.feito ? "✔ " + p.feito : ""].filter(Boolean).join(" · ");
+        p.acc != null ? "±" + prec(p.acc) + " m" : origemTxt(p.origem), nf ? "📷 " + nf : "", p.feito ? "✔ " + p.feito : ""].filter(Boolean).join(" · ");
       b.innerHTML = '<span class="n">' + G.rotulo(p) + '</span><span class="d">' + esc(G.descr(p) || "Ponto") + (p.obs ? " · " + esc(p.obs) : "") + "<small>" + esc(sub) + '</small></span><span class="m"><b>' +
         (i.pai ? metros(i.vao) : "—") + "</b>" + metros(i.acum) + "</span>";
       b.onclick = function () { detalhe(p); };
@@ -624,7 +633,7 @@
     L2.push("<b>" + esc(G.fmtDec(p)) + "</b>");
     L2.push(esc(G.fmtDMS(p)));
     L2.push("UTM " + esc(G.fmtUTM(p)) + " (SIRGAS 2000)");
-    L2.push((p.acc != null ? "Precisão ±" + Math.round(p.acc) + " m" + (p.leituras ? " · " + p.leituras + " leituras" : "") + (p.disp != null ? " · espalhamento " + p.disp.toFixed(1).replace(".", ",") + " m" : "") : origemTxt(p.origem)) +
+    L2.push((p.acc != null ? "Precisão ±" + prec(p.acc) + " m" + (p.leituras ? " · " + p.leituras + " leituras" : "") + (p.disp != null ? " · espalhamento " + p.disp.toFixed(1).replace(".", ",") + " m" : "") : origemTxt(p.origem)) +
       (p.alt != null ? " · altitude " + Math.round(p.alt) + " m (GPS)" : ""));
     if (p.t) L2.push("Marcado em " + new Date(p.t).toLocaleString("pt-BR"));
     if (p.obs) L2.push("Obs.: " + esc(p.obs));
@@ -846,6 +855,11 @@
   // Equipe: marca o ponto como piquetado ou instalado e já mostra o próximo
   function marcaFeito(tipo) {
     var p = ponto(alvoId); if (!p) return;
+    var g = gps.pos;
+    if (g && Date.now() - g.t < 30000) {
+      var d = G.dist(p, g);
+      if (d > Math.max(5, g.acc * 1.5) && !confirm("Você está a " + metros(d) + " do " + G.rotulo(p) + " (GPS ±" + prec(g.acc) + " m). Marcar como " + tipo + " mesmo assim?")) return;
+    }
     p.feito = tipo; p.feitoT = Date.now();
     if (gps.pos && Date.now() - gps.pos.t < 30000) p.feitoGps = { lat: gps.pos.lat, lon: gps.pos.lon, acc: gps.pos.acc, dist: Math.round(G.dist(p, gps.pos) * 10) / 10 };
     salvaObra();
@@ -886,7 +900,9 @@
     $("#seta").classList.toggle("chegou", chegou);
     if (chegou && !chegouVibrou) { chegouVibrou = true; if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
     if (!chegou && inv.s > lim * 2) chegouVibrou = false;
-    $("#segInfo").textContent = "Precisão do GPS ±" + Math.round(g.acc) + " m" + (p.acc != null ? " · ponto marcado com ±" + Math.round(p.acc) + " m" : "");
+    var ruim = g.acc > cfg.prec * 2;
+    $("#segInfo").innerHTML = (ruim ? '<span style="color:var(--bad);font-weight:700">Precisão ruim agora: ±' + prec(g.acc) + " m. Espere em céu aberto antes de piquetar.</span>" : "Precisão do GPS ±" + prec(g.acc) + " m") +
+      (p.acc != null ? " · ponto marcado com ±" + prec(p.acc) + " m" : "");
     atualizaSeta();
   }
   function atualizaSeta() {
@@ -1006,7 +1022,7 @@
 
   // ---------------- Configurações ----------------
   async function renderConfig() {
-    $("#cfgMedia").value = String(cfg.media); $("#cfgPrec").value = String(cfg.prec); $("#cfgFmt").value = cfg.fmt; $("#cfgTela").checked = cfg.tela;
+    $("#cfgMedia").value = String(cfg.media); $("#cfgPrec").value = String(cfg.prec); $("#cfgFmt").value = cfg.fmt; $("#cfgTela").checked = cfg.tela; $("#cfgExigir").checked = cfg.exigir !== false;
     $("#cfgCamada").value = cfg.camada; $("#cfgUrl").value = cfg.url; $("#cfgLimite").value = String(cfg.limite); $("#cfgFotos").checked = cfg.fotosBackup;
     $("#versao").textContent = VERSAO;
     DB.count("tiles").then(function (n) { $("#tilesInfo").textContent = "Mapa guardado: " + n.toLocaleString("pt-BR") + " quadros."; });
@@ -1021,6 +1037,7 @@
   ligaCfg("#cfgPrec", "prec", function (e) { return +e.value; });
   ligaCfg("#cfgFmt", "fmt", function (e) { return e.value; });
   ligaCfg("#cfgTela", "tela", function (e) { return e.checked; });
+  ligaCfg("#cfgExigir", "exigir", function (e) { return e.checked; });
   ligaCfg("#cfgCamada", "camada", function (e) { return e.value; });
   ligaCfg("#cfgUrl", "url", function (e) { return e.value.trim(); });
   ligaCfg("#cfgLimite", "limite", function (e) { return +e.value; });

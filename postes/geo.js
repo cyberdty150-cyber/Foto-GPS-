@@ -150,7 +150,7 @@
     var ok = amostras.filter(function (a) { return valid(a) && a.acc > 0; });
     if (!ok.length) return null;
     var best = Math.min.apply(null, ok.map(function (a) { return a.acc; }));
-    var lim = Math.max(best * 2, best + 5);
+    var lim = Math.max(best * 1.5, best + 2);
     var use = ok.filter(function (a) { return a.acc <= lim; });
     var sw = 0, la = 0, lo = 0, alS = 0, alW = 0;
     use.forEach(function (a) {
