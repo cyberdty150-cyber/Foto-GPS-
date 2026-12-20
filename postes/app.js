@@ -2,7 +2,7 @@
 // Tela, mapa, GPS, fotos e armazenamento no aparelho. Cálculos em geo.js.
 (function () {
   "use strict";
-  var VERSAO = "1.5 (20/12/2026)";
+  var VERSAO = "1.6 (20/12/2026)";
   var G = window.GEO;
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -249,37 +249,81 @@
   // ---------------- Mapa ----------------
   var mapa = null, camadas = {}, camadaAtual = null, grupoVaos, grupoRede, eu = null, euCirc = null, linhaAlvo = null;
   var tilesNovos = 0;
+  // Busca um quadro do mapa: primeiro o guardado no celular, depois a internet (guarda o que vier).
+  // Devolve { blob, nd } onde nd = imagem "Map data not yet available" (o satélite não tem esse zoom ali).
+  function obterQuadro(layer, z, x, y) {
+    var url = layer.getTileUrl({ x: x, y: y, z: z }), k = layer.options.id + "/" + z + "/" + x + "/" + y;
+    return DB.get("tiles", k).catch(function () { return null; }).then(function (rec) {
+      var velho = rec && Date.now() - rec.t > 45 * 864e5;
+      if (rec && (!velho || !navigator.onLine)) {
+        // quadros guardados antes desta versão não têm a marca de "sem dados": confere uma vez
+        if (layer.options.verificaVazio && rec.nd === undefined) return semDados(rec.blob).then(function (nd) { guardaTile(k, rec.blob, nd); return { blob: rec.blob, nd: nd }; });
+        return { blob: rec.blob, nd: !!rec.nd };
+      }
+      if (!navigator.onLine) return null;
+      // sinal fraco: desiste em 7 s e usa o guardado
+      var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 7000);
+      return fetch(url, { mode: "cors", credentials: "omit", signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+        .then(function (b) {
+          clearTimeout(to);
+          return (layer.options.verificaVazio ? semDados(b) : Promise.resolve(false)).then(function (nd) {
+            guardaTile(k, b, nd); return { blob: b, nd: nd };
+          });
+        })
+        .catch(function () { clearTimeout(to); return rec ? { blob: rec.blob, nd: !!rec.nd } : null; });
+    });
+  }
+  // O satélite manda uma imagem cinza clara escrita "Map data not yet available" onde não tem foto naquele zoom.
+  function semDados(blob) {
+    return createImageBitmap(blob).then(function (b) {
+      var c = document.createElement("canvas"); c.width = c.height = 16;
+      var g = c.getContext("2d"); g.drawImage(b, 0, 0, 16, 16);
+      var d = g.getImageData(0, 0, 16, 16).data, s = 0, s2 = 0, sat = 0, n = 256;
+      for (var i = 0; i < d.length; i += 4) { var l = (d[i] + d[i + 1] + d[i + 2]) / 3; s += l; s2 += l * l; sat += Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]); }
+      var m = s / n, sd = Math.sqrt(Math.max(0, s2 / n - m * m));
+      return m > 180 && sd < 30 && sat / n < 12;
+    }).catch(function () { return false; });
+  }
+  // Recorta um quarto do quadro de zoom menor e amplia, quando o zoom pedido não tem foto
+  function quadroOuPai(layer, z, x, y, nivel) {
+    return obterQuadro(layer, z, x, y).then(function (r) {
+      if (r && !r.nd) return { blob: r.blob, nivel: nivel };
+      if (!layer.options.verificaVazio || nivel >= 5 || z <= 1) return r ? { blob: r.blob, nivel: nivel } : null;
+      return quadroOuPai(layer, z - 1, x >> 1, y >> 1, nivel + 1);
+    });
+  }
   var TileCache = L.TileLayer.extend({
     createTile: function (coords, done) {
-      var img = document.createElement("img"), self = this;
+      var img = document.createElement("img"), layer = this, fim = false, url = this.getTileUrl(coords);
       img.alt = ""; img.setAttribute("role", "presentation");
-      var url = this.getTileUrl(coords), k = this.options.id + "/" + coords.z + "/" + coords.x + "/" + coords.y, fim = false;
       img.onload = function () { if (img._obj) URL.revokeObjectURL(img._obj); if (!fim) { fim = true; done(null, img); } };
       img.onerror = function () { if (!fim) { fim = true; done(new Error("quadro"), img); } };
       function usar(b) { img._obj = URL.createObjectURL(b); img.src = img._obj; }
-      DB.get("tiles", k).then(function (rec) {
-        var velho = rec && Date.now() - rec.t > 45 * 864e5;
-        if (rec && (!velho || !navigator.onLine)) return usar(rec.blob);
-        if (!navigator.onLine) return img.onerror();
-        // sinal fraco: desiste em 7 s e usa o guardado
-        var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 7000);
-        fetch(url, { mode: "cors", credentials: "omit", signal: ctl ? ctl.signal : undefined }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
-          .then(function (b) { clearTimeout(to); usar(b); guardaTile(k, b); })
-          .catch(function () { clearTimeout(to); if (rec) usar(rec.blob); else img.src = url; }); // sem guardar: o navegador tenta direto
-      }).catch(function () { img.src = url; });
-      void self;
+      quadroOuPai(layer, coords.z, coords.x, coords.y, 0).then(function (r) {
+        if (!r) { if (navigator.onLine) img.src = url; else img.onerror(); return; }
+        if (!r.nivel) return usar(r.blob);
+        // recorte do quadro maior
+        return createImageBitmap(r.blob).then(function (bmp) {
+          var f = 1 << r.nivel, tam = bmp.width / f, sx = (coords.x % f) * tam, sy = (coords.y % f) * tam;
+          var c = document.createElement("canvas"); c.width = c.height = 256;
+          var g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+          g.drawImage(bmp, sx, sy, tam, tam, 0, 0, 256, 256);
+          c.toBlob(function (b) { if (b) usar(b); else img.onerror(); }, "image/jpeg", 0.9);
+        });
+      }).catch(function () { img.onerror(); });
       return img;
     }
   });
-  function guardaTile(k, b) {
+  function guardaTile(k, b, nd) {
     if (!b || b.size < 100) return;
-    DB.put("tiles", { k: k, blob: b, t: Date.now() }).then(function () {
+    DB.put("tiles", { k: k, blob: b, t: Date.now(), nd: !!nd }).then(function () {
       if (++tilesNovos >= 150) { tilesNovos = 0; DB.count("tiles").then(function (n) { if (n > cfg.limite) DB.apagaVelhos(n - cfg.limite + Math.round(cfg.limite * 0.05)); }); }
     }).catch(function () {});
   }
   function criaCamadas() {
     camadas.sat = new TileCache("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      { id: "esri", maxNativeZoom: 18, maxZoom: 21, attribution: "Satélite: Esri, Maxar, Earthstar Geographics" });
+      { id: "esri", maxNativeZoom: 19, maxZoom: 21, verificaVazio: true, attribution: "Satélite: Esri, Maxar, Earthstar Geographics" });
     camadas.ruas = new TileCache("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       { id: "osm", maxNativeZoom: 19, maxZoom: 21, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
     camadas.nada = L.layerGroup();
@@ -312,12 +356,12 @@
   }
   function enquadrar(semAnim) {
     if (!mapa || !obra) return;
-    if (obra.pontos.length > 1) mapa.fitBounds(L.latLngBounds(obra.pontos.map(function (p) { return [p.lat, p.lon]; })).pad(0.15), { animate: !semAnim, maxZoom: 19 });
-    else if (obra.pontos.length === 1) mapa.setView([obra.pontos[0].lat, obra.pontos[0].lon], 18, { animate: !semAnim });
-    else if (gps.pos) mapa.setView([gps.pos.lat, gps.pos.lon], 18, { animate: !semAnim });
+    if (obra.pontos.length > 1) mapa.fitBounds(L.latLngBounds(obra.pontos.map(function (p) { return [p.lat, p.lon]; })).pad(0.15), { animate: !semAnim, maxZoom: 18 });
+    else if (obra.pontos.length === 1) mapa.setView([obra.pontos[0].lat, obra.pontos[0].lon], 17, { animate: !semAnim });
+    else if (gps.pos) mapa.setView([gps.pos.lat, gps.pos.lon], 17, { animate: !semAnim });
   }
   $("#bEnquadrar").onclick = function () { if (obra.pontos.length) enquadrar(); else toast("A obra ainda não tem pontos."); };
-  $("#bCentro").onclick = function () { if (gps.pos) mapa.setView([gps.pos.lat, gps.pos.lon], Math.max(mapa.getZoom(), 18)); else toast(msgErroGPS(gps.erro) || "Esperando o GPS…"); };
+  $("#bCentro").onclick = function () { if (gps.pos) mapa.setView([gps.pos.lat, gps.pos.lon], Math.max(mapa.getZoom(), 17)); else toast(msgErroGPS(gps.erro) || "Esperando o GPS…"); };
   // Escolha do mapa de fundo: menu com as opções, e a escolha fica guardada
   $("#bCamada").onclick = function () { var m = $("#camadaMenu"); m.hidden = !m.hidden; };
   $$("#camadaMenu [data-camada]").forEach(function (b) {
@@ -343,7 +387,7 @@
     if (!eu) {
       euCirc = L.circle(ll, { radius: p.acc, color: "#2979ff", weight: 1, fillOpacity: 0.12, interactive: false }).addTo(mapa);
       eu = L.marker(ll, { icon: L.divIcon({ className: "", html: '<div class="eu"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(mapa);
-      if (obra && !obra.pontos.length && !semAutoCentro) { semAutoCentro = true; mapa.setView(ll, 18); }
+      if (obra && !obra.pontos.length && !semAutoCentro) { semAutoCentro = true; mapa.setView(ll, 17); }
     } else { eu.setLatLng(ll); euCirc.setLatLng(ll); euCirc.setRadius(p.acc); }
     var alvo = alvoId && ponto(alvoId);
     if (alvo && viewAtual !== "vObras") {
