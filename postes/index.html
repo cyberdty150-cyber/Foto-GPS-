@@ -90,8 +90,16 @@
   <div id="segDist" class="big">—</div>
   <div id="segRumo" class="mid"></div>
   <div id="segInfo" class="info"></div>
+  <div id="segProgresso" class="info"></div>
   <div id="segDesc" class="card"></div>
-  <div class="row"><button id="bSegMaps" class="main">Abrir no Google Maps</button></div>
+  <div class="row" id="segAcoes">
+    <button id="bPiquete" class="main">📍 Piquetado aqui</button>
+    <button id="bInstalado" class="main">✔ Poste instalado</button>
+  </div>
+  <div class="row"><button id="bProxPonto" class="sec2">Ir para o próximo ▶</button><button id="bFotoSeg">📷 Foto do local</button></div>
+  <div class="row"><button id="bDesfazFeito" hidden>Desfazer marcação</button></div>
+  <input type="file" id="fFotoSeg" accept="image/*" capture="environment">
+  <div class="row"><button id="bSegMaps">Abrir no Google Maps</button><button id="bSituacao">Enviar situação da obra</button></div>
   <p class="hint" id="segHint">A seta usa a bússola do celular. Segure o celular deitado e longe de ferro e de motor.</p>
 </main>
 

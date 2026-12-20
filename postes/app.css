@@ -102,3 +102,9 @@ textarea[readonly]{font-size:14px;font-family:ui-monospace,Menlo,Consolas,monosp
 .camadamenu{position:absolute;right:68px;top:10px;z-index:900;display:flex;flex-direction:column;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 4px 16px #0004;width:230px}
 .camadamenu button{text-align:left;min-height:46px;flex:none}
 .camadamenu button.on{background:var(--acc);color:#fff}
+.pm.feito{box-shadow:0 0 0 4px #00c853,0 1px 4px #000a}
+.pm .ok{position:absolute;left:-8px;bottom:-8px;font-size:12px;line-height:16px;width:16px;height:16px;border-radius:8px;background:#00c853;color:#fff;text-align:center}
+#segProgresso{text-align:center;font-weight:600;color:var(--acc2) !important;margin-top:6px}
+.selo{display:inline-block;background:#00c853;color:#fff;border-radius:8px;padding:2px 8px;font-size:14px;font-weight:700}
+.selo.pend{background:var(--line);color:var(--ink)}
+button.sec2{flex:1 1 140px}

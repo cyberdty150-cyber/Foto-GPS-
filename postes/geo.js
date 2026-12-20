@@ -257,6 +257,7 @@
       var d = descr(p); if (d) L.push(d);
       if (p.cabo && i.pai) L.push("Cabo: " + p.cabo);
       if (p.obs) L.push("Obs.: " + p.obs);
+      if (p.feito) L.push("Situação: " + p.feito + (p.feitoT ? " em " + new Date(p.feitoT).toLocaleString("pt-BR") : ""));
       if (opt.utm) L.push("UTM " + fmtUTM(p));
       L.push(gmaps(p));
       L.push("");
@@ -333,7 +334,7 @@
       var e = p.equip || {}, q = [p.n, +p.lat.toFixed(7), +p.lon.toFixed(7), p.acc != null ? Math.round(p.acc * 10) / 10 : null,
         p.pai != null && idx[p.pai] != null ? idx[p.pai] : -1, p.tipo || "", p.poste || "", p.estrutura || "", p.cabo || "", p.obs || "",
         (e.trafo ? 1 : 0) | (e.chave ? 2 : 0) | (e.pararaios ? 4 : 0) | (e.aterramento ? 8 : 0) | (e.estai ? 16 : 0) | (e.medicao ? 32 : 0), e.kva || "",
-        p.alt != null ? Math.round(p.alt) : null];
+        p.alt != null ? Math.round(p.alt) : null, p.feito === "instalado" ? 2 : p.feito === "piquetado" ? 1 : null];
       while (q.length && (q[q.length - 1] === "" || q[q.length - 1] === null)) q.pop();
       return q;
     });
@@ -348,7 +349,7 @@
       var p = { id: ids[k], n: q[0], lat: +q[1], lon: +q[2], acc: q[3] == null ? null : +q[3], pai: q[4] >= 0 && q[4] < ids.length ? ids[q[4]] : null,
         tipo: q[5] || "", poste: q[6] || "", estrutura: q[7] || "", cabo: q[8] || "", obs: q[9] || "",
         equip: { trafo: !!(b & 1), chave: !!(b & 2), pararaios: !!(b & 4), aterramento: !!(b & 8), estai: !!(b & 16), medicao: !!(b & 32), kva: q[11] || "" },
-        alt: q[12] == null ? null : +q[12], origem: "link" };
+        alt: q[12] == null ? null : +q[12], origem: "link", feito: q[13] === 2 ? "instalado" : q[13] === 1 ? "piquetado" : null };
       if (!valid(p)) throw new Error("Coordenada inválida no link");
       return p;
     });
@@ -416,7 +417,21 @@
     return out;
   }
 
+  // Resumo do andamento da equipe
+  function situacao(obra) {
+    var pts = obra.pontos || [], pq = 0, inst = 0, L = [];
+    pts.forEach(function (p) { if (p.feito === "instalado") inst++; else if (p.feito === "piquetado") pq++; });
+    L.push("*" + (obra.cliente || "Obra") + "* - andamento");
+    L.push("Instalados: " + inst + " · Piquetados: " + pq + " · Faltam: " + (pts.length - inst - pq) + " de " + pts.length);
+    L.push("");
+    pts.forEach(function (p) {
+      L.push(rotulo(p) + ": " + (p.feito ? p.feito + (p.feitoT ? " em " + new Date(p.feitoT).toLocaleString("pt-BR") : "") : "pendente"));
+    });
+    return L.join("\n");
+  }
+
   var api = {
+    situacao: situacao,
     crc32: crc32, zip: zip,
     inverse: inverse, dist: dist, azimuth: azimuth, haversine: haversine, rumo: rumo,
     toUTM: toUTM, fromUTM: fromUTM, dms: dms, fmtDec: fmtDec, fmtDMS: fmtDMS, fmtUTM: fmtUTM, parseCoords: parseCoords, valid: valid,

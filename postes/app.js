@@ -2,7 +2,7 @@
 // Tela, mapa, GPS, fotos e armazenamento no aparelho. Cálculos em geo.js.
 (function () {
   "use strict";
-  var VERSAO = "1.2 (20/12/2026)";
+  var VERSAO = "1.3 (20/12/2026)";
   var G = window.GEO;
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -367,10 +367,10 @@
       if (z >= 15) L.marker([(i.pai.lat + p.lat) / 2, (i.pai.lon + p.lon) / 2], { icon: L.divIcon({ className: "", html: '<span class="vl">' + Math.round(i.vao) + " m</span>", iconSize: [0, 0] }), interactive: false, keyboard: false }).addTo(grupoVaos);
     });
     obra.pontos.forEach(function (p) {
-      var cls = "pm " + classe(p) + (p.id === ativoId ? " ativo" : "") + (p.id === alvoId ? " alvo" : "");
+      var cls = "pm " + classe(p) + (p.id === ativoId ? " ativo" : "") + (p.id === alvoId ? " alvo" : "") + (p.feito ? " feito" : "");
       var nf = (fotosCache[p.id] || []).length;
       var mk = L.marker([p.lat, p.lon], {
-        icon: L.divIcon({ className: "", html: '<div class="' + cls + '">' + p.n + (nf ? '<span class="cam">📷</span>' : "") + "</div>", iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14] }),
+        icon: L.divIcon({ className: "", html: '<div class="' + cls + '">' + p.n + (nf ? '<span class="cam">📷</span>' : "") + (p.feito ? '<span class="ok">✓</span>' : "") + "</div>", iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14] }),
         keyboard: false, draggable: p.id === moverId, zIndexOffset: p.id === moverId ? 2000 : 0
       });
       if (p.id === moverId) mk.on("dragend", function () { var ll = mk.getLatLng(); var d = G.dist(p, { lat: ll.lat, lon: ll.lng }); p.lat = ll.lat; p.lon = ll.lng; p.origem = "mapa"; p.acc = null; moverId = null; salvaObra(); desenhar(); atualizaPainel(); toast(G.rotulo(p) + " movido " + metros(d) + "."); });
@@ -583,7 +583,7 @@
       var i = r.info[p.id], b = document.createElement("button"), nf = (fotosCache[p.id] || []).length;
       b.className = "pt";
       var sub = [i.pai ? "desde " + G.rotulo(i.pai) : "início", i.derivacao ? "derivação" : (i.deflexao != null && i.deflexao >= 1 ? "ângulo " + Math.round(i.deflexao) + "°" : ""),
-        p.acc != null ? "±" + Math.round(p.acc) + " m" : origemTxt(p.origem), nf ? "📷 " + nf : ""].filter(Boolean).join(" · ");
+        p.acc != null ? "±" + Math.round(p.acc) + " m" : origemTxt(p.origem), nf ? "📷 " + nf : "", p.feito ? "✔ " + p.feito : ""].filter(Boolean).join(" · ");
       b.innerHTML = '<span class="n">' + G.rotulo(p) + '</span><span class="d">' + esc(G.descr(p) || "Ponto") + (p.obs ? " · " + esc(p.obs) : "") + "<small>" + esc(sub) + '</small></span><span class="m"><b>' +
         (i.pai ? metros(i.vao) : "—") + "</b>" + metros(i.acum) + "</span>";
       b.onclick = function () { detalhe(p); };
@@ -825,7 +825,16 @@
     sel.value = alvoId;
     var p = ponto(alvoId), r = G.rede(obra), i = r.info[p.id];
     $("#segDesc").innerHTML = "<b>" + G.rotulo(p) + "</b> " + esc(G.descr(p)) + "<br>" + (i.pai ? "Vão " + metros(i.vao) + " desde " + G.rotulo(i.pai) + (p.cabo ? " · cabo " + esc(p.cabo) : "") : "Início da rede") +
-      (p.obs ? "<br>Obs.: " + esc(p.obs) : "") + '<div class="fotos" id="segFotos"></div>';
+      (p.obs ? "<br>Obs.: " + esc(p.obs) : "") +
+      "<br>" + (p.feito ? '<span class="selo">✔ ' + esc(p.feito) + (p.feitoT ? " em " + new Date(p.feitoT).toLocaleString("pt-BR") : "") + "</span>" : '<span class="selo pend">Pendente</span>') +
+      '<div class="fotos" id="segFotos"></div>';
+    var nInst = obra.pontos.filter(function (q) { return q.feito === "instalado"; }).length, nPiq = obra.pontos.filter(function (q) { return q.feito === "piquetado"; }).length;
+    var k = obra.pontos.indexOf(p);
+    $("#segProgresso").textContent = "Ponto " + (k + 1) + " de " + obra.pontos.length + " · " + nPiq + " piquetado(s) · " + nInst + " instalado(s)";
+    $("#bPiquete").hidden = !!p.feito; $("#bInstalado").hidden = p.feito === "instalado";
+    $("#bDesfazFeito").hidden = !p.feito;
+    var prox = obra.pontos[k + 1];
+    $("#bProxPonto").hidden = !prox; if (prox) $("#bProxPonto").textContent = "Ir para o próximo: " + G.rotulo(prox) + " ▶";
     (fotosCache[p.id] || []).forEach(function (f) { var im = document.createElement("img"), u = URL.createObjectURL(f.blob); im.src = u; im.alt = "Foto"; im.onload = function () { URL.revokeObjectURL(u); }; im.onclick = function () { verFoto(f); }; $("#segFotos").appendChild(im); });
     chegouVibrou = false;
     atualizaSeguir();
@@ -834,6 +843,34 @@
   $("#selAlvo").onchange = function () { alvoId = this.value; renderSeguir(); };
   function passo(d) { if (!obra.pontos.length) return; var k = obra.pontos.findIndex(function (p) { return p.id === alvoId; }); k = Math.max(0, Math.min(obra.pontos.length - 1, k + d)); alvoId = obra.pontos[k].id; renderSeguir(); }
   $("#bAnt").onclick = function () { passo(-1); };
+  // Equipe: marca o ponto como piquetado ou instalado e já mostra o próximo
+  function marcaFeito(tipo) {
+    var p = ponto(alvoId); if (!p) return;
+    p.feito = tipo; p.feitoT = Date.now();
+    if (gps.pos && Date.now() - gps.pos.t < 30000) p.feitoGps = { lat: gps.pos.lat, lon: gps.pos.lon, acc: gps.pos.acc, dist: Math.round(G.dist(p, gps.pos) * 10) / 10 };
+    salvaObra();
+    var k = obra.pontos.indexOf(p), prox = obra.pontos.slice(k + 1).find(function (q) { return q.feito !== tipo && q.feito !== "instalado"; });
+    toast(G.rotulo(p) + " " + tipo + "." + (prox ? " Próximo: " + G.rotulo(prox) + "." : " Todos os pontos marcados."), 3500);
+    if (prox) alvoId = prox.id;
+    renderSeguir();
+  }
+  $("#bPiquete").onclick = function () { marcaFeito("piquetado"); };
+  $("#bInstalado").onclick = function () { marcaFeito("instalado"); };
+  $("#bDesfazFeito").onclick = function () { var p = ponto(alvoId); if (!p) return; p.feito = null; p.feitoT = null; p.feitoGps = null; salvaObra(); renderSeguir(); toast("Marcação desfeita."); };
+  $("#bProxPonto").onclick = function () { passo(1); };
+  $("#bFotoSeg").onclick = function () { $("#fFotoSeg").click(); };
+  $("#fFotoSeg").onchange = async function () {
+    var files = this.files, p = ponto(alvoId); if (!p || !files.length) return;
+    for (var i = 0; i < files.length; i++) {
+      try {
+        var b = await reduzFoto(files[i]);
+        var g = gps.pos && Date.now() - gps.pos.t < 30000 ? { lat: gps.pos.lat, lon: gps.pos.lon, acc: gps.pos.acc } : null;
+        await DB.put("fotos", { id: uid(), obra: obra.id, ponto: p.id, blob: b, t: Date.now(), gps: g });
+      } catch (e) { toast("Não consegui guardar a foto."); }
+    }
+    this.value = ""; await carregaFotos(); renderSeguir(); toast("Foto guardada no " + G.rotulo(p) + ".");
+  };
+  $("#bSituacao").onclick = function () { compartilharTexto(G.situacao(obra), obra.cliente); };
   $("#bProx").onclick = function () { passo(1); };
   $("#bSegMaps").onclick = function () { var p = ponto(alvoId); if (p) window.open("https://www.google.com/maps/dir/?api=1&destination=" + p.lat.toFixed(7) + "," + p.lon.toFixed(7), "_blank"); };
   var azAlvo = null, chegouVibrou = false;

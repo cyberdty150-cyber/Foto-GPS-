@@ -1,6 +1,6 @@
 // Postes no Mapa: guarda o app no celular para abrir sem internet.
 // Só apaga caches deste app (prefixo "postes-app-"); mapas, obras e fotos ficam no IndexedDB.
-const CACHE = "postes-app-v6";
+const CACHE = "postes-app-v7";
 const FILES = ["./", "./index.html", "./app.js", "./geo.js", "./app.css", "./leaflet.js", "./leaflet.css", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
