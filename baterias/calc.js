@@ -247,7 +247,7 @@ function simula(o) {
    const espaco = (cap - e) / o.effCarga / dt;
    const pc = Math.max(0, Math.min(sobra, o.pCarga, espaco));
    e += pc * o.effCarga * dt; sobra -= pc;
-   if (o.modo === "retrofit" && o.injeta) tot.injetada += sobra * dt; else tot.fvCortada += sobra * dt;
+   if (o.injeta) tot.injetada += sobra * dt; else tot.fvCortada += sobra * dt;
    // descarga
    const disp = (e - socMinWh) * o.effDesc / dt;
    const lim = o.cargaBat ? Math.min(falta, o.cargaBat[s]) : falta; // bateria só atende as cargas do backup
@@ -502,6 +502,13 @@ function completa(res, p, R, A, bats) {
   const eBat = B ? R.eBatCA : 0;
   eGerCA = (R.todas.eDia - R.todas.eNoite) + eBat / effCiclo;
   lFV.push(`Geração útil (CA) = consumo de dia (7 h às 17 h) ${kwh(R.todas.eDia - R.todas.eNoite)} + carga da bateria ${kwh(eBat)} ÷ ${pct(effCiclo)} = ${kwh(eGerCA)}. Acima disso a geração é cortada (não injeta).`);
+ } else if (p.modo === "hibrido") {
+  // Sistema novo: as placas ficam no híbrido e compensam o consumo do mês pela geração distribuída
+  const eBatNoite = p.objetivo === "noite" ? R.eBatCA : 0;
+  const perdaBat = eBatNoite / effCiclo - eBatNoite;
+  eGerCA = R.todas.eDia + perdaBat;
+  lFV.push(`Geração para compensar o consumo = ${kwh(R.todas.eDia)} por dia` + (eBatNoite ? ` + perdas do ciclo da bateria ${kwh(perdaBat)}` : "") + ` = ${kwh(eGerCA)}. A sobra de dia vai para a bateria e depois para a rede (créditos).`);
+  if (p.objetivo === "noite") res.alertas.push({n:"warn", t:"Com geração distribuída, o kWh guardado na bateria deixa de virar crédito. Só compensa se o kWh guardado sair mais barato que a diferença de tarifa à noite."});
  } else {
   const eBatNoite = p.objetivo === "noite" ? R.eBatCA : 0;
   const sobraExist = p.kwpExist * 1000 * p.hsp * p.pr * effFV - (R.todas.eDia - R.todas.eNoite);
@@ -510,7 +517,7 @@ function completa(res, p, R, A, bats) {
   eGerCA = Math.max(0, precisa - Math.max(0, sobraExist));
   lFV.push(p.objetivo === "noite" ? `Carga diária da bateria = ${kwh(precisa)}. Sobra da usina existente de dia ≈ ${p.kwpExist} kWp × ${p.hsp} h × ${p.pr} × 97% − consumo de dia = ${kwh(sobraExist)}. Placas novas no híbrido para ${kwh(eGerCA)}.`
    : "Só backup: a bateria recarrega pela usina existente ou pela rede depois da queda. Placas novas são opcionais.");
-  if (p.objetivo === "noite" && sobraExist > 0) res.alertas.push({n:"warn", t:"Carregar a bateria com a sobra da usina reduz os créditos injetados na Energisa. Só compensa se o kWh guardado sair mais barato que o kWh comprado à noite."});
+  if (p.objetivo === "noite" && sobraExist > 0 && p.injeta) res.alertas.push({n:"warn", t:"Carregar a bateria com a sobra da usina reduz os créditos injetados na Energisa. Só compensa se o kWh guardado sair mais barato que o kWh comprado à noite."});
  }
  let wp = eGerCA > 0 ? eGerCA / (p.hsp * p.pr * effFV) : 0;
  lFV.push(`Potência de placas = ${kwh(eGerCA)} ÷ (${p.hsp} h de sol pleno × ${p.pr} de perdas FV × 97% do inversor) = ${fmt(wp/1000,2)} kWp`);
@@ -531,9 +538,9 @@ function completa(res, p, R, A, bats) {
  const cargaSim = (p.modo === "offgrid") ? R.todas.perfil : R.todas.perfil;
  const fvDC = perfilFV(res.fv.wpFinal, p.hsp, p.pr);
  const fvCA = p.modo === "retrofit" ? perfilFV(p.kwpExist * 1000, p.hsp, p.pr).map(x => x * effFV) : null;
- res.sim = simula({modo:p.modo, injeta:p.injeta, carga:cargaSim, cargaBat: R.usaCrit ? R.bk.perfil : null, fvDC, fvCA, effFV,
+ res.sim = simula({modo:p.modo, injeta:(p.modo === "retrofit" && p.injeta) || (p.modo === "hibrido" && p.injetaNovo !== false), carga:cargaSim, cargaBat: R.usaCrit ? R.bk.perfil : null, fvDC, fvCA, effFV,
   capWh: B && B.eDisp ? B.eDisp * 1000 : 0, effCarga:p.effCarga, effDesc:p.effDesc * (inv.effBk || 0.9),
-  pCarga: B ? (B.pCargaMax || inv.pNom) : 0, pDesc: B && !(p.modo === "retrofit" && p.objetivo === "backup") ? (B.pDescMax || inv.sBk) : 0, socIni:1});
+  pCarga: B ? (B.pCargaMax || inv.pNom) : 0, pDesc: B && !((p.modo === "retrofit" || p.modo === "hibrido") && p.objetivo === "backup") ? (B.pDescMax || inv.sBk) : 0, socIni:1});
  // proteção CC da bateria
  if (B && B.n) {
   const Ip = B.iProj * 1.25;

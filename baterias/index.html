@@ -32,11 +32,11 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
 button.b{font:inherit;font-weight:600;min-height:46px;padding:8px 14px;border-radius:12px;border:2px solid var(--acc2);background:transparent;color:var(--ink);cursor:pointer}
 button.main{background:var(--acc);border-color:var(--acc);color:#fff}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.row>*{flex:1 1 140px}
-.modos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.modos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
 .modos button{min-height:74px;border:2px solid var(--line);border-radius:14px;background:transparent;color:var(--ink);font:inherit;padding:8px;text-align:left}
 .modos button b{display:block;font-size:16px}.modos button span{font-size:12px;color:var(--mut)}
 .modos button[aria-pressed=true]{border-color:var(--acc);background:var(--mist)}
-@media (max-width:520px){.modos{grid-template-columns:1fr}.modos button{min-height:56px}}
+@media (max-width:420px){.modos{grid-template-columns:1fr}.modos button{min-height:56px}}
 details{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin:10px 0}
 summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .res{background:var(--mist);border-radius:14px;padding:12px 14px;margin:10px 0;font-variant-numeric:tabular-nums}
@@ -73,7 +73,7 @@ svg text{font:11px system-ui,sans-serif;fill:var(--mut)}
 </style>
 </head>
 <body>
-<header><h1>Calculadora de baterias PS</h1><p>Grid zero, retrofit híbrido e off-grid com baterias de lítio PHB. Funciona sem internet.</p></header>
+<header><h1>Calculadora de baterias PS</h1><p>Off-grid, grid zero, híbrido novo e retrofit com baterias de lítio PHB. Funciona sem internet.</p></header>
 <nav role="tablist">
  <button role="tab" data-t="proj" aria-selected="true">Projeto</button>
  <button role="tab" data-t="carg" aria-selected="false">Cargas</button>
@@ -89,7 +89,8 @@ svg text{font:11px system-ui,sans-serif;fill:var(--mut)}
  <div class="modos" id="modos">
   <button data-m="offgrid" aria-pressed="false"><b>Off-grid</b><span>Sem rede. Placas + bateria seguram tudo.</span></button>
   <button data-m="gridzero" aria-pressed="false"><b>Grid zero</b><span>Ligado à rede sem injetar. Bateria opcional.</span></button>
-  <button data-m="retrofit" aria-pressed="false"><b>Retrofit híbrido</b><span>Usina on-grid existente + híbrido e bateria.</span></button>
+  <button data-m="hibrido" aria-pressed="false"><b>Híbrido novo</b><span>Sistema todo novo: placas, inversor híbrido e bateria, ligado à rede.</span></button>
+  <button data-m="retrofit" aria-pressed="false"><b>Retrofit</b><span>Usina on-grid que já existe vira híbrida: fica o inversor on-grid e entram híbrido e bateria.</span></button>
  </div>
  <label for="p-rede">Rede / tensão das cargas</label><select id="p-rede"></select>
  <h2>Cliente</h2>
@@ -114,7 +115,7 @@ svg text{font:11px system-ui,sans-serif;fill:var(--mut)}
 • O período diz em que horário a carga funciona. As horas são espalhadas dentro dele (média). A noite conta das 17 h às 7 h.
 • "Liga junto" entra na potência que o inversor tem que segurar ao mesmo tempo. Desmarque o que nunca liga junto (ex.: ferro e chuveiro).
 • Partida: o maior motor marcado como "liga junto" soma (fator − 1) × a potência dele no pico. Motor direto ≈ 5×, compressor ≈ 3×, com inversor de frequência ≈ 1,5×. Use o valor da placa ou do catálogo se tiver.
-• "No backup" (grid zero e retrofit): cargas ligadas na saída de backup do híbrido. As outras ficam só na rede.
+• "No backup" (grid zero, híbrido novo e retrofit): cargas ligadas na saída de backup do híbrido. As outras ficam só na rede.
 • Os valores da lista pronta são típicos: confira na plaqueta do aparelho.</div></details>
 </section>
 
@@ -137,9 +138,12 @@ svg text{font:11px system-ui,sans-serif;fill:var(--mut)}
  <div id="s-rf"><h2>Retrofit</h2><div class="g2">
   <div><label for="s-kwp">Usina existente (kWp)</label><input id="s-kwp" inputmode="decimal"></div>
   <div><label for="s-pon">Inversor on-grid existente (kW CA, soma)</label><input id="s-pon" inputmode="decimal"></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="s-inj">A usina existente injeta na Energisa (geração distribuída)</label>
+  <p class="hint">O inversor on-grid continua e se liga na porta do híbrido (acoplamento CA). O manual ETL/ESLD exige on-grid com potência menor ou igual à do híbrido.</p></div>
+ <div id="s-hb"><h2 id="s-hb-t">Bateria no híbrido</h2><div class="g2">
   <div><label for="s-obj">Para que é a bateria</label><select id="s-obj"><option value="backup">Só backup (falta de energia)</option><option value="noite">Backup e uso à noite</option></select></div>
-  <div><label for="s-hbk">Horas de falta de energia que segura</label><input id="s-hbk" inputmode="decimal"></div></div>
-  <label class="chk"><input type="checkbox" id="s-inj">A usina existente injeta na Energisa (geração distribuída)</label></div>
+  <div><label for="s-hbk">Horas de falta de energia que segura</label><input id="s-hbk" inputmode="decimal"></div></div></div>
 
  <h2>Bateria</h2>
  <div class="g2">
@@ -274,7 +278,7 @@ $("p-salvar").onclick = () => {
 };
 $("p-novo").onclick = () => { P = novoProjeto(); salvaAtual(); tudo(); toast("Projeto novo"); };
 function listaProjetos() {
- const nomes = {offgrid:"Off-grid", gridzero:"Grid zero", retrofit:"Retrofit"};
+ const nomes = {offgrid:"Off-grid", gridzero:"Grid zero", hibrido:"Híbrido novo", retrofit:"Retrofit"};
  $("p-lista").innerHTML = PROJS.length ? PROJS.map(x => `<button data-id="${x.id}"><b>${esc(x.cliente)}</b> <span class="tag">${nomes[x.p.modo]||""}</span><br><span class="hint">${esc(x.local)} · ${x.cargas.length} carga(s) · salvo ${new Date(x.salvo).toLocaleDateString("pt-BR")}</span></button>`).join("")
   : `<p class="hint" style="padding:8px 12px">Nenhum projeto salvo ainda.</p>`;
  $("p-lista").querySelectorAll("button").forEach(b => b.onclick = () => {
@@ -379,7 +383,7 @@ function telaSistema() {
  for (const [id, k] of MCAMPOS) $(id).value = vstr(p.mod[k]);
  $("m-nome").value = p.mod.nome || "";
  $("s-obj").value = p.objetivo; $("s-inj").checked = !!p.injeta;
- $("s-og").hidden = p.modo !== "offgrid"; $("s-gz").hidden = p.modo !== "gridzero"; $("s-rf").hidden = p.modo !== "retrofit";
+ $("s-og").hidden = p.modo !== "offgrid"; $("s-gz").hidden = p.modo !== "gridzero"; $("s-rf").hidden = p.modo !== "retrofit"; $("s-hb").hidden = !["retrofit","hibrido"].includes(p.modo);
  $("s-bat").innerHTML = `<option value="auto">Automático (compatível com o inversor)</option>` + B.bat.map(b => `<option value="${b.id}">${esc(b.nome)}</option>`).join("");
  $("s-bat").value = p.bat;
  $("s-inv").innerHTML = `<option value="auto">Automático (menor que atende)</option>` + B.inv.map(v => `<option value="${v.id}">${esc(v.id)} · ${fmt(v.pNom/1000,1)} kW · ${v.tipo==="offgrid"?"off-grid":"híbrido"}${v.hv?" alta tensão":""}</option>`).join("");
@@ -401,7 +405,7 @@ const ICO = {bad:"✖", warn:"!", ok:"✓", info:"i"};
 const NOMEN = {bad:"Erro", warn:"Atenção", ok:"Certo", info:"Lembrete"};
 function resultado() {
  const r = C.dimensiona(P.p, P.cargas, banco()); ULTIMO = r;
- const nomes = {offgrid:"Off-grid", gridzero:"Grid zero", retrofit:"Retrofit híbrido"};
+ const nomes = {offgrid:"Off-grid", gridzero:"Grid zero", hibrido:"Híbrido novo", retrofit:"Retrofit"};
  $("r-topo").innerHTML = `<h2>${esc(P.cliente || "Projeto sem nome")} · ${nomes[P.p.modo]}</h2><p class="hint">${esc(P.local)} · ${esc(C.REDES[P.p.rede].nome)}</p>`;
  if (r.vazio) { $("r-cards").innerHTML = ""; $("r-alertas").innerHTML = `<div class="al warn"><i>!</i><span>Coloque as cargas na aba Cargas.</span></div>`; ["r-graf","r-sim","r-bat","r-inv","r-fv","r-prot","r-prem"].forEach(i => $(i).innerHTML = ""); return; }
  const A = r.A, B = r.B, fv = r.fv;
@@ -489,7 +493,7 @@ function grafico(r) {
 $("r-print").onclick = () => window.print();
 $("r-copiar").onclick = async () => {
  const r = ULTIMO; if (!r || r.vazio || !r.A) { toast("Nada para copiar"); return; }
- const nomes = {offgrid:"Off-grid", gridzero:"Grid zero", retrofit:"Retrofit híbrido"};
+ const nomes = {offgrid:"Off-grid", gridzero:"Grid zero", hibrido:"Híbrido novo", retrofit:"Retrofit"};
  const L = [`${P.cliente || "Projeto"} – ${nomes[P.p.modo]} – ${C.REDES[P.p.rede].nome}`, P.local, "",
   `Consumo: ${kwh(r.R.todas.eDia)}/dia (noite ${kwh(r.R.todas.eNoite)})`,
   `Inversor: ${r.A.qtd > 1 ? r.A.qtd + " × " : ""}${r.A.inv.id}`];
