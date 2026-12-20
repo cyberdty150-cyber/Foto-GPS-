@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Foto de obra com coordenadas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#00a862">
+<link rel="icon" href="icon-192.png">
+<meta name="claude:search" content="Câmera de obra para celular: tira foto ou vídeo com a câmera do aparelho e grava na imagem um carimbo com cliente, obra, data, hora e coordenadas em graus, graus-minutos-segundos e UTM. Funciona sem internet, com o município mais próximo calculado no aparelho. Parecido com apps de foto com GPS e marca d'água de obra.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e9f3ee);--mut:light-dark(#4a5560,#9fb3a8);--acc:#00a862;--mist:light-dark(#eafaf2,#0e2419);--line:light-dark(#d5e2da,#1f3a2b);--field:light-dark(#fff,#0b1d14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header{background:var(--acc);color:#fff;padding:18px 16px 16px}
+header h1{margin:0;font-size:30px;line-height:1.05;font-weight:700}
+header p{margin:6px 0 0;font-size:15px;opacity:.95}
+main{max-width:720px;margin:0 auto;padding:12px 16px 40px}
+section{border-bottom:1px solid var(--line);padding:16px 0}
+h2{font-size:18px;margin:0 0 10px}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+input[type=text],textarea{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink)}
+input:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+button,.btn{font:inherit;font-weight:600;min-height:48px;padding:10px 16px;border-radius:12px;border:2px solid var(--acc);background:transparent;color:var(--ink);cursor:pointer;flex:1 1 150px;text-align:center}
+button.main{background:var(--acc);color:#fff;font-size:18px;min-height:60px}
+button:disabled{opacity:.45}
+.cam{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cam .main:first-child{grid-column:1/-1}
+input[type=file]{display:none}
+.loc{background:var(--mist);border-radius:14px;padding:12px 14px;font-variant-numeric:tabular-nums}
+.loc b{display:block;font-size:15px}
+.loc div{font-size:15px;overflow-wrap:anywhere}
+.st{font-size:14px;color:var(--mut);margin-top:6px}
+.ok{color:var(--acc);font-weight:600}
+#prev{width:100%;height:auto;border-radius:10px;display:block;margin-top:10px;background:#000}
+.hint{font-size:14px;color:var(--mut)}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;max-width:92vw;display:none;z-index:9}
+.pulse{animation:p 1.2s infinite}@keyframes p{50%{opacity:.4}}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>Foto de obra</h1>
+<p>Carimbo com cliente, obra, data e coordenadas em graus e UTM.</p>
+</header>
+<main>
+
+<section>
+<h2>Dados da obra</h2>
+<p class="hint">Ficam guardados neste celular até você trocar.</p>
+<label for="cli">Cliente</label><input type="text" id="cli" autocomplete="off">
+<label for="obra">Obra / serviço</label><input type="text" id="obra" autocomplete="off" placeholder="ex.: usina solar 52 placas">
+<label for="resp">Responsável (opcional)</label><input type="text" id="resp" autocomplete="off">
+<label for="emp">Empresa (opcional)</label><input type="text" id="emp" autocomplete="off">
+<label for="end">Endereço ou referência (opcional)</label><input type="text" id="end" autocomplete="off" placeholder="ex.: Linha 64, km 12, zona rural">
+</section>
+
+<section>
+<h2>Localização</h2>
+<div class="loc" id="locbox"><b>Sem localização ainda</b><div class="st">Tire a foto com a localização da câmera ligada, toque em "Pegar GPS" ou digite as coordenadas.</div></div>
+<div class="row">
+<button id="gpsbtn" type="button">Pegar GPS</button>
+<button id="gpsstop" type="button" hidden>Parar GPS</button>
+</div>
+<details id="mandet">
+<summary>Digitar coordenadas</summary>
+<label for="man">Latitude e longitude (graus ou GMS)</label>
+<input type="text" id="man" inputmode="text" placeholder="-11.7247, -62.3127">
+<div class="row"><button id="manbtn" type="button">Usar estas coordenadas</button></div>
+</details>
+</section>
+
+<section>
+<h2>Câmera</h2>
+<div class="cam">
+<button class="main" id="bfoto" type="button">Tirar foto</button>
+<button id="bvid" type="button">Filmar</button>
+<button id="bgal" type="button">Escolher da galeria</button>
+</div>
+<input type="file" id="ffoto" accept="image/*" capture="environment">
+<input type="file" id="fvid" accept="video/*" capture="environment">
+<input type="file" id="fgal" accept="image/*,video/*">
+<p class="st" id="camst"></p>
+</section>
+
+<section id="res" hidden>
+<h2 id="restit">Foto com carimbo</h2>
+<canvas id="prev" aria-label="Prévia com carimbo"></canvas>
+<p class="st" id="resinfo"></p>
+<div class="row" id="saverow">
+<button class="main" id="sjpg" type="button">Salvar com carimbo</button>
+<button id="spng" type="button">Salvar em PNG</button>
+<button id="sorig" type="button">Salvar original</button>
+<button id="stxt" type="button">Salvar ficha (.txt)</button>
+<button id="sshare" type="button" hidden>Compartilhar</button>
+</div>
+<p class="hint" id="savehint"></p>
+</section>
+
+<section>
+<h2>Como funciona</h2>
+<p class="hint">A foto é tirada pelo próprio app da câmera, na resolução que ela estiver configurada. O carimbo é desenhado no tamanho original da foto, sem reduzir. "Salvar com carimbo" grava em JPEG de altíssima qualidade; "Salvar em PNG" não perde nada, mas o arquivo fica bem maior. "Salvar original" guarda a foto ou o vídeo exatamente como a câmera fez.</p>
+<p class="hint">Vídeo: o navegador não consegue gravar o carimbo dentro do vídeo sem recomprimir e perder qualidade. Por isso o vídeo é salvo intacto, junto com uma imagem de capa carimbada e uma ficha com os mesmos dados.</p>
+<p class="hint">Sem internet: GPS, carimbo, UTM e o município mais próximo funcionam no celular, desde que a página tenha sido aberta uma vez pelo endereço https e instalada (menu ⋮ do Chrome &gt; Adicionar à tela inicial). O endereço da rua não é buscado; use o campo de referência.</p>
+<p class="hint">Ao tocar em Tirar foto ou Filmar, o GPS começa a procurar sozinho, quando o navegador permite.</p>
+<p class="hint">Coordenadas em WGS84, na prática iguais ao SIRGAS 2000.</p>
+</section>
+</main>
+<div id="toast" role="status"></div>
+
+<script>// Funções puras: UTM, GMS, leitura de coordenadas, EXIF, município mais próximo
+var CORE = (function () {
+  function toUTM(lat, lon) {
+    var a = 6378137, f = 1 / 298.257223563, k0 = 0.9996;
+    var e2 = f * (2 - f), ep2 = e2 / (1 - e2);
+    var zone = Math.floor((lon + 180) / 6) + 1;
+    if (zone > 60) zone = 60;
+    var lon0 = ((zone - 1) * 6 - 180 + 3) * Math.PI / 180;
+    var p = lat * Math.PI / 180, l = lon * Math.PI / 180;
+    var s = Math.sin(p), c = Math.cos(p), t = Math.tan(p);
+    var N = a / Math.sqrt(1 - e2 * s * s), T = t * t, C = ep2 * c * c, A = c * (l - lon0);
+    var e4 = e2 * e2, e6 = e4 * e2;
+    var M = a * ((1 - e2 / 4 - 3 * e4 / 64 - 5 * e6 / 256) * p
+      - (3 * e2 / 8 + 3 * e4 / 32 + 45 * e6 / 1024) * Math.sin(2 * p)
+      + (15 * e4 / 256 + 45 * e6 / 1024) * Math.sin(4 * p)
+      - (35 * e6 / 3072) * Math.sin(6 * p));
+    var E = k0 * N * (A + (1 - T + C) * Math.pow(A, 3) / 6
+      + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * Math.pow(A, 5) / 120) + 500000;
+    var Nn = k0 * (M + N * t * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * Math.pow(A, 4) / 24
+      + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * Math.pow(A, 6) / 720));
+    if (lat < 0) Nn += 10000000;
+    var band = "CDEFGHJKLMNPQRSTUVWXX".charAt(Math.max(0, Math.min(20, Math.floor((lat + 80) / 8))));
+    return { zone: zone, band: band, south: lat < 0, E: E, N: Nn };
+  }
+
+  function dms(v, pos, neg) {
+    var h = v < 0 ? neg : pos; v = Math.abs(v);
+    var d = Math.floor(v), mf = (v - d) * 60, m = Math.floor(mf), sec = (mf - m) * 60;
+    if (sec >= 59.995) { sec = 0; m++; } if (m >= 60) { m = 0; d++; }
+    return d + "°" + String(m).padStart(2, "0") + "'" + sec.toFixed(2).padStart(5, "0") + '"' + h;
+  }
+
+  // Aceita "-11.7247, -62.3127", "-11,7247 ; -62,3127" ou 11°43'28.9"S 62°18'45.7"W
+  function parseCoords(txt) {
+    if (!txt) return null;
+    var s = String(txt).trim().replace(/[\u2212\u2013]/g, "-");
+    var d = /(\d+(?:[.,]\d+)?)\s*[°º]\s*(?:(\d+(?:[.,]\d+)?)\s*['’′]\s*)?(?:(\d+(?:[.,]\d+)?)\s*(?:["”″]|'')\s*)?([NSLEWO])/gi;
+    var m, parts = [];
+    while ((m = d.exec(s))) {
+      var num = function (x) { return x ? parseFloat(x.replace(",", ".")) : 0; };
+      var val = num(m[1]) + num(m[2]) / 60 + num(m[3]) / 3600;
+      var h = m[4].toUpperCase();
+      if (h === "S" || h === "W" || h === "O") val = -val;
+      parts.push({ v: val, lat: h === "N" || h === "S" });
+    }
+    var lat, lon;
+    if (parts.length === 2) {
+      if (parts[0].lat) { lat = parts[0].v; lon = parts[1].v; } else { lat = parts[1].v; lon = parts[0].v; }
+    } else {
+      var nums;
+      if (/;/.test(s)) nums = s.split(";").map(function (x) { return x.trim().replace(",", "."); });
+      else if ((s.match(/,/g) || []).length === 1 && /\d,\s/.test(s)) nums = s.split(",");
+      else if ((s.match(/,/g) || []).length === 3) { var q = s.split(","); nums = [q[0] + "." + q[1], q[2] + "." + q[3]]; }
+      else nums = s.replace(/,(\d)/g, ".$1").split(/[\s,]+/);
+      nums = nums.map(function (x) { return parseFloat(String(x).trim().replace(",", ".")); }).filter(function (x) { return !isNaN(x); });
+      if (nums.length !== 2) return null;
+      lat = nums[0]; lon = nums[1];
+    }
+    if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return null;
+    return { lat: lat, lon: lon };
+  }
+
+  // Lê data e GPS do EXIF de um JPEG (ArrayBuffer com o começo do arquivo)
+  function parseExif(buf) {
+    var v = new DataView(buf), out = {};
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return out;
+    var off = 2;
+    while (off + 4 <= v.byteLength) {
+      if (v.getUint8(off) !== 0xFF) break;
+      var mk = v.getUint8(off + 1), len = v.getUint16(off + 2);
+      if (mk === 0xE1 && off + 10 <= v.byteLength && v.getUint32(off + 4) === 0x45786966) { tiff(off + 10); break; }
+      if (mk === 0xDA) break;
+      off += 2 + len;
+    }
+    return out;
+
+    function tiff(t) {
+      var le = v.getUint16(t) === 0x4949;
+      var u16 = function (o) { return v.getUint16(o, le); }, u32 = function (o) { return v.getUint32(o, le); };
+      var size = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+      function ifd(o) {
+        var tags = {}; if (o + 2 > v.byteLength) return tags;
+        var n = u16(o);
+        for (var i = 0; i < n; i++) {
+          var e = o + 2 + i * 12; if (e + 12 > v.byteLength) break;
+          var tag = u16(e), type = u16(e + 2), cnt = u32(e + 4), sz = (size[type] || 1) * cnt;
+          var p = sz > 4 ? t + u32(e + 8) : e + 8;
+          if (p + sz > v.byteLength) continue;
+          var val;
+          if (type === 2) { val = ""; for (var k = 0; k < cnt; k++) { var ch = v.getUint8(p + k); if (!ch) break; val += String.fromCharCode(ch); } }
+          else if (type === 5 || type === 10) { val = []; for (var k2 = 0; k2 < cnt; k2++) { var nu = type === 5 ? u32(p + k2 * 8) : v.getInt32(p + k2 * 8, le), de = type === 5 ? u32(p + k2 * 8 + 4) : v.getInt32(p + k2 * 8 + 4, le); val.push(de ? nu / de : 0); } }
+          else if (type === 3) val = u16(p);
+          else if (type === 4) val = u32(p);
+          else val = v.getUint8(p);
+          tags[tag] = val;
+        }
+        return tags;
+      }
+      var i0 = ifd(t + u32(t + 4));
+      if (i0[0x8769]) {
+        var ex = ifd(t + i0[0x8769]);
+        if (ex[0x9003]) out.date = ex[0x9003];
+        if (ex[0x9011]) out.offset = ex[0x9011];
+      }
+      if (!out.date && i0[0x0132]) out.date = i0[0x0132];
+      if (i0[0x8825]) {
+        var g = ifd(t + i0[0x8825]);
+        if (g[2] && g[4] && g[2].length === 3 && g[4].length === 3) {
+          var la = g[2][0] + g[2][1] / 60 + g[2][2] / 3600, lo = g[4][0] + g[4][1] / 60 + g[4][2] / 3600;
+          if (g[1] === "S") la = -la; if (g[3] === "W") lo = -lo;
+          if (la !== 0 || lo !== 0) {
+            out.lat = la; out.lon = lo;
+            if (g[6]) out.alt = (g[5] === 1 ? -1 : 1) * g[6][0];
+            if (g[0x1F]) out.acc = g[0x1F][0];
+          }
+        }
+      }
+    }
+  }
+
+  // Localização gravada no vídeo (átomo ©xyz, ex.: "-11.7247-062.3127/")
+  function findXyz(u8) {
+    for (var i = 0; i + 8 < u8.length; i++) {
+      if (u8[i] === 0xA9 && u8[i + 1] === 0x78 && u8[i + 2] === 0x79 && u8[i + 3] === 0x7A) {
+        var s = ""; for (var k = i + 4; k < Math.min(u8.length, i + 60); k++) s += String.fromCharCode(u8[k]);
+        var m = /([+-]\d{1,2}(?:\.\d+)?)([+-]\d{1,3}(?:\.\d+)?)/.exec(s);
+        if (m) return { lat: parseFloat(m[1]), lon: parseFloat(m[2]) };
+      }
+    }
+    return null;
+  }
+
+  function dist(a, b, c, d) {
+    var R = 6371, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2);
+    return 2 * R * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y));
+  }
+  function nearest(lat, lon, list) {
+    var best = null;
+    for (var i = 0; i < list.length; i++) {
+      var k = dist(lat, lon, list[i][2], list[i][3]);
+      if (!best || k < best.km) best = { name: list[i][0], uf: list[i][1], km: k };
+    }
+    return best && best.km <= 80 ? best : null;
+  }
+
+  return { toUTM: toUTM, dms: dms, parseCoords: parseCoords, parseExif: parseExif, findXyz: findXyz, nearest: nearest };
+})();
+if (typeof module !== "undefined") module.exports = CORE;
+</script>
+<script>var MUN=[["Acorizal","MT",-15.194,-56.3632],["Acrelândia","AC",-9.8258,-66.8972],["Água Boa","MT",-14.051,-52.1601],["Alta Floresta","MT",-9.8667,-56.0867],["Alta Floresta D'Oeste","RO",-11.9283,-61.9953],["Alto Alegre dos Parecis","RO",-12.132,-61.835],["Alto Araguaia","MT",-17.3153,-53.2181],["Alto Boa Vista","MT",-11.6732,-51.3883],["Alto Garças","MT",-16.9462,-53.5272],["Alto Paraguai","MT",-14.5137,-56.4776],["Alto Paraíso","RO",-9.7143,-63.3188],["Alto Taquari","MT",-17.8241,-53.2792],["Alvarães","AM",-3.2273,-64.8007],["Alvorada D'Oeste","RO",-11.3463,-62.2847],["Amaturá","AM",-3.3746,-68.2005],["Anamã","AM",-3.567,-61.3963],["Anori","AM",-3.746,-61.6575],["Apiacás","MT",-9.5398,-57.4587],["Apuí","AM",-7.1941,-59.896],["Araguaiana","MT",-15.7291,-51.8341],["Araguainha","MT",-16.857,-53.0318],["Araputanga","MT",-15.4641,-58.3425],["Arenápolis","MT",-14.4472,-56.8437],["Aripuanã","MT",-10.1723,-59.4568],["Ariquemes","RO",-9.9057,-63.0325],["Assis Brasil","AC",-10.9298,-69.5738],["Atalaia do Norte","AM",-4.3705,-70.1967],["Autazes","AM",-3.5857,-59.1256],["Barão de Melgaço","MT",-16.2067,-55.9623],["Barcelos","AM",-0.9834,-62.9311],["Barra do Bugres","MT",-15.0702,-57.1878],["Barra do Garças","MT",-15.8804,-52.264],["Barreirinha","AM",-2.7989,-57.0679],["Benjamin Constant","AM",-4.3777,-70.0342],["Beruri","AM",-3.8987,-61.3616],["Boa Vista do Ramos","AM",-2.9741,-57.5873],["Boca do Acre","AM",-8.7423,-67.3919],["Bom Jesus do Araguaia","MT",-12.1706,-51.5032],["Borba","AM",-4.3915,-59.5874],["Brasiléia","AC",-10.995,-68.7497],["Brasnorte","MT",-12.1474,-57.9833],["Bujari","AC",-9.8153,-67.955],["Buritis","RO",-10.1943,-63.8324],["Caapiranga","AM",-3.3154,-61.2206],["Cabixi","RO",-13.4945,-60.552],["Cacaulândia","RO",-10.349,-62.9043],["Cáceres","MT",-16.0764,-57.6818],["Cacoal","RO",-11.4343,-61.4562],["Campinápolis","MT",-14.5162,-52.893],["Campo Novo de Rondônia","RO",-10.5712,-63.6266],["Campo Novo do Parecis","MT",-13.6587,-57.8907],["Campo Verde","MT",-15.545,-55.1626],["Campos de Júlio","MT",-13.7242,-59.2858],["Canabrava do Norte","MT",-11.0556,-51.8209],["Canarana","MT",-13.5515,-52.2705],["Candeias do Jamari","RO",-8.7907,-63.7005],["Canutama","AM",-6.5258,-64.3953],["Capixaba","AC",-10.566,-67.686],["Carauari","AM",-4.8816,-66.9086],["Careiro","AM",-3.768,-60.369],["Careiro da Várzea","AM",-3.314,-59.5557],["Carlinda","MT",-9.9491,-55.8417],["Castanheira","MT",-11.1251,-58.6081],["Castanheiras","RO",-11.4253,-61.9482],["Cerejeiras","RO",-13.187,-60.8168],["Chapada dos Guimarães","MT",-15.4643,-55.7499],["Chupinguaia","RO",-12.5611,-60.8877],["Cláudia","MT",-11.5075,-54.8835],["Coari","AM",-4.0941,-63.1441],["Cocalinho","MT",-14.3903,-51.0001],["Codajás","AM",-3.8305,-62.0658],["Colíder","MT",-10.8135,-55.461],["Colniza","MT",-9.4612,-59.2252],["Colorado do Oeste","RO",-13.1174,-60.5454],["Comodoro","MT",-13.6614,-59.7848],["Confresa","MT",-10.6437,-51.5699],["Conquista D'Oeste","MT",-14.5381,-59.5444],["Corumbiara","RO",-12.9551,-60.8947],["Costa Marques","RO",-12.4367,-64.228],["Cotriguaçu","MT",-9.8566,-58.4192],["Cruzeiro do Sul","AC",-7.6276,-72.6756],["Cuiabá","MT",-15.601,-56.0974],["Cujubim","RO",-9.3606,-62.5846],["Curvelândia","MT",-15.6084,-57.9133],["Denise","MT",-14.7324,-57.0583],["Diamantino","MT",-14.4037,-56.4366],["Dom Aquino","MT",-15.8099,-54.9223],["Eirunepé","AM",-6.6568,-69.8662],["Envira","AM",-7.4379,-70.0281],["Epitaciolândia","AC",-11.0188,-68.7341],["Espigão D'Oeste","RO",-11.5266,-61.0252],["Feijó","AC",-8.1705,-70.351],["Feliz Natal","MT",-12.385,-54.9227],["Figueirópolis D'Oeste","MT",-15.4439,-58.7391],["Fonte Boa","AM",-2.5234,-66.0942],["Gaúcha do Norte","MT",-13.2443,-53.0809],["General Carneiro","MT",-15.7094,-52.7574],["Glória D'Oeste","MT",-15.768,-58.3108],["Governador Jorge Teixeira","RO",-10.61,-62.7371],["Guajará","AM",-7.538,-72.5907],["Guajará-Mirim","RO",-10.7889,-65.3296],["Guarantã do Norte","MT",-9.9622,-54.9121],["Guiratinga","MT",-16.346,-53.7575],["Humaitá","AM",-7.5117,-63.0327],["Indiavaí","MT",-15.4921,-58.5802],["Ipiranga do Norte","MT",-12.2408,-56.1531],["Ipixuna","AM",-7.0479,-71.6934],["Iranduba","AM",-3.2748,-60.19],["Itacoatiara","AM",-3.1386,-58.4449],["Itamarati","AM",-6.4385,-68.2437],["Itanhangá","MT",-12.2259,-56.6463],["Itapiranga","AM",-2.7408,-58.0293],["Itapuã do Oeste","RO",-9.1969,-63.1809],["Itaúba","MT",-11.0614,-55.2766],["Itiquira","MT",-17.2147,-54.1422],["Jaciara","MT",-15.9548,-54.9733],["Jangada","MT",-15.235,-56.4917],["Japurá","AM",-1.8824,-66.9291],["Jaru","RO",-10.4318,-62.4788],["Jauru","MT",-15.3342,-58.8723],["Ji-Paraná","RO",-10.8777,-61.9322],["Jordão","AC",-9.1908,-71.9503],["Juara","MT",-11.2639,-57.5244],["Juína","MT",-11.3728,-58.7483],["Juruá","AM",-3.4844,-66.0718],["Juruena","MT",-10.3178,-58.3592],["Juscimeira","MT",-16.0633,-54.8859],["Jutaí","AM",-2.7581,-66.7595],["Lábrea","AM",-7.2641,-64.7948],["Lambari D'Oeste","MT",-15.3188,-58.0046],["Lucas do Rio Verde","MT",-13.0588,-55.9042],["Luciara","MT",-11.2219,-50.6676],["Machadinho D'Oeste","RO",-9.4436,-61.9818],["Manacapuru","AM",-3.2907,-60.6216],["Manaquiri","AM",-3.4408,-60.4612],["Manaus","AM",-3.1187,-60.0212],["Mâncio Lima","AC",-7.6166,-72.8997],["Manicoré","AM",-5.8046,-61.2895],["Manoel Urbano","AC",-8.8329,-69.2679],["Maraã","AM",-1.8531,-65.573],["Marcelândia","MT",-11.0463,-54.4377],["Marechal Thaumaturgo","AC",-8.939,-72.7997],["Matupá","MT",-10.1821,-54.9467],["Maués","AM",-3.3929,-57.7067],["Ministro Andreazza","RO",-11.196,-61.5174],["Mirante da Serra","RO",-11.029,-62.6696],["Mirassol d'Oeste","MT",-15.6759,-58.0951],["Monte Negro","RO",-10.2458,-63.29],["Nhamundá","AM",-2.2079,-56.7112],["Nobres","MT",-14.7192,-56.3284],["Nortelândia","MT",-14.454,-56.7945],["Nossa Senhora do Livramento","MT",-15.772,-56.3432],["Nova Bandeirantes","MT",-9.8498,-57.8139],["Nova Brasilândia","MT",-14.9612,-54.9685],["Nova Brasilândia D'Oeste","RO",-11.7247,-62.3127],["Nova Canaã do Norte","MT",-10.558,-55.953],["Nova Guarita","MT",-10.312,-55.4061],["Nova Lacerda","MT",-14.4727,-59.6001],["Nova Mamoré","RO",-10.4077,-65.3346],["Nova Marilândia","MT",-14.3568,-56.9696],["Nova Maringá","MT",-13.0136,-57.0908],["Nova Monte Verde","MT",-10.0,-57.5261],["Nova Mutum","MT",-13.8374,-56.0743],["Nova Nazaré","MT",-13.9486,-51.8002],["Nova Olímpia","MT",-14.7889,-57.2886],["Nova Olinda do Norte","AM",-3.9004,-59.094],["Nova Santa Helena","MT",-10.8651,-55.1872],["Nova Ubiratã","MT",-12.9834,-55.2556],["Nova União","RO",-10.9068,-62.5564],["Nova Xavantina","MT",-14.6771,-52.3502],["Novo Airão","AM",-2.6364,-60.9434],["Novo Aripuanã","AM",-5.1259,-60.3732],["Novo Horizonte do Norte","MT",-11.4089,-57.3488],["Novo Horizonte do Oeste","RO",-11.6961,-61.9951],["Novo Mundo","MT",-9.9562,-55.2029],["Novo Santo Antônio","MT",-12.2875,-50.9686],["Novo São Joaquim","MT",-14.9054,-53.0194],["Ouro Preto do Oeste","RO",-10.7167,-62.2565],["Paranaíta","MT",-9.6584,-56.4786],["Paranatinga","MT",-14.4265,-54.0524],["Parecis","RO",-12.1754,-61.6032],["Parintins","AM",-2.6374,-56.729],["Pauini","AM",-7.7131,-66.992],["Pedra Preta","MT",-16.6245,-54.4722],["Peixoto de Azevedo","MT",-10.2262,-54.9794],["Pimenta Bueno","RO",-11.672,-61.198],["Pimenteiras do Oeste","RO",-13.4823,-61.0471],["Plácido de Castro","AC",-10.2806,-67.1371],["Planalto da Serra","MT",-14.6518,-54.7819],["Poconé","MT",-16.266,-56.6261],["Pontal do Araguaia","MT",-15.9274,-52.3273],["Ponte Branca","MT",-16.7584,-52.8369],["Pontes e Lacerda","MT",-15.2219,-59.3435],["Porto Acre","AC",-9.5814,-67.5478],["Porto Alegre do Norte","MT",-10.8761,-51.6357],["Porto dos Gaúchos","MT",-11.533,-57.4132],["Porto Esperidião","MT",-15.857,-58.4619],["Porto Estrela","MT",-15.3235,-57.2204],["Porto Velho","RO",-8.7608,-63.8999],["Porto Walter","AC",-8.2632,-72.7537],["Poxoréu","MT",-15.8299,-54.4208],["Presidente Figueiredo","AM",-2.0298,-60.0234],["Presidente Médici","RO",-11.169,-61.8986],["Primavera de Rondônia","RO",-11.8295,-61.3153],["Primavera do Leste","MT",-15.544,-54.2811],["Querência","MT",-12.6093,-52.1821],["Reserva do Cabaçal","MT",-15.0743,-58.4585],["Ribeirão Cascalheira","MT",-12.9367,-51.8244],["Ribeirãozinho","MT",-16.4856,-52.6924],["Rio Branco","MT",-15.2483,-58.1259],["Rio Branco","AC",-9.975,-67.8243],["Rio Crespo","RO",-9.6997,-62.9011],["Rio Preto da Eva","AM",-2.7045,-59.6858],["Rodrigues Alves","AC",-7.7386,-72.661],["Rolim de Moura","RO",-11.7271,-61.7714],["Rondolândia","MT",-10.8376,-61.4697],["Rondonópolis","MT",-16.4673,-54.6372],["Rosário Oeste","MT",-14.8259,-56.4236],["Salto do Céu","MT",-15.1303,-58.1317],["Santa Carmem","MT",-11.9125,-55.2263],["Santa Cruz do Xingu","MT",-10.1532,-52.3953],["Santa Isabel do Rio Negro","AM",-0.4108,-65.0092],["Santa Luzia D'Oeste","RO",-11.9074,-61.7777],["Santa Rita do Trivelato","MT",-13.8146,-55.2706],["Santa Rosa do Purus","AC",-9.4465,-70.4902],["Santa Terezinha","MT",-10.4704,-50.514],["Santo Afonso","MT",-14.4945,-57.0091],["Santo Antônio do Içá","AM",-3.0954,-67.9463],["Santo Antônio do Leste","MT",-14.805,-53.6075],["Santo Antônio do Leverger","MT",-15.8632,-56.0788],["São Felipe D'Oeste","RO",-11.9023,-61.5026],["São Félix do Araguaia","MT",-11.615,-50.6706],["São Francisco do Guaporé","RO",-12.052,-63.568],["São Gabriel da Cachoeira","AM",-0.1191,-67.084],["São José do Povo","MT",-16.4549,-54.2487],["São José do Rio Claro","MT",-13.4398,-56.7218],["São José do Xingu","MT",-10.7982,-52.7486],["São José dos Quatro Marcos","MT",-15.6276,-58.1772],["São Miguel do Guaporé","RO",-11.6953,-62.7192],["São Paulo de Olivença","AM",-3.4729,-68.9646],["São Pedro da Cipa","MT",-16.0109,-54.9176],["São Sebastião do Uatumã","AM",-2.5591,-57.8731],["Sapezal","MT",-12.9892,-58.7645],["Sena Madureira","AC",-9.066,-68.6571],["Senador Guiomard","AC",-10.1497,-67.7362],["Seringueiras","RO",-11.8055,-63.0182],["Serra Nova Dourada","MT",-12.0896,-51.4025],["Silves","AM",-2.8175,-58.248],["Sinop","MT",-11.8604,-55.5091],["Sorriso","MT",-12.5425,-55.7211],["Tabaporã","MT",-11.3007,-56.8312],["Tabatinga","AM",-4.2416,-69.9383],["Tangará da Serra","MT",-14.6229,-57.4933],["Tapauá","AM",-5.6208,-63.1808],["Tapurah","MT",-12.695,-56.5178],["Tarauacá","AC",-8.157,-70.7722],["Tefé","AM",-3.3682,-64.7193],["Teixeirópolis","RO",-10.9056,-62.242],["Terra Nova do Norte","MT",-10.517,-55.231],["Tesouro","MT",-16.0809,-53.559],["Theobroma","RO",-10.2483,-62.3538],["Tonantins","AM",-2.8658,-67.7919],["Torixoréu","MT",-16.2006,-52.5571],["Uarini","AM",-2.9961,-65.1133],["União do Sul","MT",-11.5308,-54.3616],["Urucará","AM",-2.5294,-57.7538],["Urucurituba","AM",-3.1284,-58.1496],["Urupá","RO",-11.1261,-62.3639],["Vale de São Domingos","MT",-15.286,-59.0683],["Vale do Anari","RO",-9.8621,-62.1876],["Vale do Paraíso","RO",-10.4465,-62.1352],["Várzea Grande","MT",-15.6458,-56.1322],["Vera","MT",-12.3017,-55.3045],["Vila Bela da Santíssima Trindade","MT",-15.0068,-59.9504],["Vila Rica","MT",-10.0137,-51.1186],["Vilhena","RO",-12.7502,-60.1488],["Xapuri","AC",-10.6516,-68.4969],["Boa Esperança do Norte","MT",-13.5067,-55.1486]];</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = "psobra.v1";
+const F = ["cli", "obra", "resp", "emp", "end", "man"];
+let store = {};
+try { store = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { store = {}; }
+F.forEach(id => { if (store[id]) $(id).value = store[id]; });
+const persist = () => { F.forEach(id => store[id] = $(id).value); try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+F.forEach(id => $(id).addEventListener("input", persist));
+
+const toast = (msg, ms) => { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", ms || 3500); };
+const pad = n => String(n).padStart(2, "0");
+const fmtNum = (x, d) => x.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// ---------- localização atual ----------
+let cur = null;      // {lat,lon,acc,src,time}
+const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+const gpsAllowed = () => !inFrame && window.isSecureContext !== false;
+const gpsWhy = () => inFrame ? "Dentro do Claude o navegador não libera o GPS. Use a versão instalada no celular (endereço https) ou digite as coordenadas." :
+  "Aberta como arquivo, o Chrome não libera o GPS. Use a versão do endereço https instalada no celular ou digite as coordenadas.";
+let watch = null, watchT = null;
+
+function describe(p) {
+  const u = CORE.toUTM(p.lat, p.lon);
+  const near = CORE.nearest(p.lat, p.lon, MUN);
+  return {
+    dec: p.lat.toFixed(6) + "°, " + p.lon.toFixed(6) + "°",
+    gms: CORE.dms(p.lat, "N", "S") + "  " + CORE.dms(p.lon, "E", "W"),
+    utm: "UTM " + u.zone + (u.south ? "S" : "N") + " (zona " + u.zone + u.band + ")  E " + fmtNum(u.E, 0) + " m  N " + fmtNum(u.N, 0) + " m",
+    near: near ? "Próximo a " + near.name + " - " + near.uf + " (sede a " + fmtNum(near.km, 1) + " km)" : "",
+    acc: p.acc != null ? "±" + Math.round(p.acc) + " m" : "",
+  };
+}
+function showLoc() {
+  const box = $("locbox");
+  if (!cur && !gpsAllowed()) {
+    box.textContent = "";
+    const b0 = document.createElement("b"); b0.textContent = "Sem localização ainda"; box.appendChild(b0);
+    const s0 = document.createElement("div"); s0.className = "st"; s0.textContent = gpsWhy(); box.appendChild(s0);
+    return;
+  }
+  box.textContent = "";
+  if (!cur) {
+    const b = document.createElement("b"); b.textContent = "Sem localização ainda"; box.appendChild(b);
+    const s = document.createElement("div"); s.className = "st"; s.textContent = 'Tire a foto com a localização da câmera ligada, toque em "Pegar GPS" ou digite as coordenadas.'; box.appendChild(s);
+    return;
+  }
+  const d = describe(cur);
+  const b = document.createElement("b"); b.className = "ok"; b.textContent = cur.src + (d.acc ? " · precisão " + d.acc : ""); box.appendChild(b);
+  [d.dec, d.gms, d.utm, d.near].forEach(x => { if (x) { const e = document.createElement("div"); e.textContent = x; box.appendChild(e); } });
+}
+
+function stopGps() {
+  if (watch != null && navigator.geolocation) navigator.geolocation.clearWatch(watch);
+  watch = null; clearTimeout(watchT); $("gpsstop").hidden = true; $("gpsbtn").disabled = false; $("gpsbtn").classList.remove("pulse");
+}
+function startGps(quiet) {
+  if (!gpsAllowed()) { if (!quiet) toast(gpsWhy(), 9000); return; }
+  if (!navigator.geolocation) { toast("Este navegador não tem GPS. Use a localização da câmera ou digite as coordenadas.", 6000); return; }
+  stopGps();
+  $("gpsbtn").disabled = true; $("gpsbtn").classList.add("pulse"); $("gpsbtn").textContent = "Procurando satélites…"; $("gpsstop").hidden = false;
+  let best = null;
+  watch = navigator.geolocation.watchPosition(pos => {
+    const c = pos.coords;
+    if (!best || c.accuracy <= best.acc) {
+      best = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, alt: c.altitude, src: "GPS do celular", time: Date.now() };
+      cur = best; showLoc();
+      if (item && item.meta.lat == null) refreshItem();
+    }
+    $("gpsbtn").textContent = "GPS: ±" + Math.round(c.accuracy) + " m";
+    if (c.accuracy <= 8) { stopGps(); $("gpsbtn").textContent = "Atualizar GPS"; toast("GPS travado com precisão de ±" + Math.round(c.accuracy) + " m"); }
+  }, err => {
+    stopGps(); $("gpsbtn").textContent = "Pegar GPS";
+    const m = err.code === 1 ? "O GPS foi negado. No Android: Configurações > Apps > Chrome > Permissões > Localização > Permitir. No Chrome: toque no cadeado ao lado do endereço > Permissões > Localização. Ou digite as coordenadas." :
+      err.code === 3 ? "O GPS demorou demais. Vá para um lugar aberto e tente de novo." : "Não foi possível pegar o GPS agora.";
+    toast(m, 8000);
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 90000 });
+  watchT = setTimeout(() => { stopGps(); $("gpsbtn").textContent = "Atualizar GPS"; if (best) toast("GPS parado com precisão de ±" + Math.round(best.acc) + " m"); }, 120000);
+}
+$("gpsbtn").addEventListener("click", () => startGps(false));
+$("gpsstop").addEventListener("click", () => { stopGps(); $("gpsbtn").textContent = cur ? "Atualizar GPS" : "Pegar GPS"; });
+
+function useManual(silent) {
+  const p = CORE.parseCoords($("man").value);
+  if (!p) { if (!silent) toast("Não entendi as coordenadas. Exemplo: -11.7247, -62.3127", 6000); return false; }
+  cur = { lat: p.lat, lon: p.lon, acc: null, src: "Coordenadas digitadas", time: Date.now() }; showLoc(); persist();
+  if (typeof item !== "undefined" && item && item.meta.lat == null) refreshItem();
+  if (!silent) toast("Coordenadas aplicadas");
+  return true;
+}
+$("manbtn").addEventListener("click", () => useManual(false));
+showLoc();
+
+// ---------- câmera ----------
+const gpsFresh = () => cur && (cur.src !== "GPS do celular" || Date.now() - cur.time < 15 * 60000);
+$("bfoto").addEventListener("click", () => { if (gpsAllowed() && !gpsFresh() && watch == null) startGps(true); $("ffoto").click(); });
+$("bvid").addEventListener("click", () => { if (gpsAllowed() && !gpsFresh() && watch == null) startGps(true); $("fvid").click(); });
+$("bgal").addEventListener("click", () => $("fgal").click());
+["ffoto", "fvid", "fgal"].forEach(id => $(id).addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  if (/^video\//.test(f.type) || /\.(mp4|mov|3gp|webm)$/i.test(f.name)) handleVideo(f); else handlePhoto(f);
+}));
+
+let item = null; // {file, kind, canvas, data, base}
+
+function fmtDate(d) { return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); }
+function tzLabel(d, exifOff) {
+  if (exifOff) return "UTC" + exifOff;
+  const o = -d.getTimezoneOffset(), s = o < 0 ? "-" : "+", a = Math.abs(o);
+  return "UTC" + s + pad(Math.floor(a / 60)) + ":" + pad(a % 60);
+}
+function stampData(file, meta, extra) {
+  // posição: GPS gravado no arquivo > GPS do celular recente > digitada
+  let p = null;
+  if (meta.lat != null) p = { lat: meta.lat, lon: meta.lon, acc: meta.acc, src: meta.srcName || "GPS da foto" };
+  else if (cur && (cur.src !== "GPS do celular" || Date.now() - cur.time < 15 * 60000)) p = cur;
+  let when = new Date(file.lastModified || Date.now()), whenTxt;
+  if (meta.date) {
+    const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(meta.date);
+    if (m) { whenTxt = m[3] + "/" + m[2] + "/" + m[1] + " " + m[4] + ":" + m[5] + ":" + m[6]; when = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]); }
+  }
+  if (!whenTxt) whenTxt = fmtDate(when);
+  const d = p ? describe(p) : null;
+  const L = [];
+  const cli = $("cli").value.trim(), obra = $("obra").value.trim(), resp = $("resp").value.trim(), emp = $("emp").value.trim(), end = $("end").value.trim();
+  if (cli) L.push(["Cliente", cli]);
+  if (obra) L.push(["Obra", obra]);
+  if (resp) L.push(["Responsável", resp]);
+  L.push(["Data", whenTxt + " (" + tzLabel(when, meta.offset) + ")"]);
+  if (d) {
+    L.push(["Lat/Long", d.dec]);
+    L.push(["GMS", d.gms]);
+    L.push(["UTM", d.utm.replace(/^UTM /, "") + " · WGS84/SIRGAS 2000"]);
+    L.push(["Precisão", (d.acc || "não informada") + " · " + p.src]);
+    if (end) L.push(["Local", end]);
+    if (d.near) L.push(["Município", d.near.replace(/^Próximo a /, "próximo a ")]);
+  } else {
+    L.push(["Coordenadas", "não disponíveis"]);
+    if (end) L.push(["Local", end]);
+  }
+  if (extra) extra.forEach(x => L.push(x));
+  if (emp) L.push(["", emp]);
+  return { lines: L, when: when, p: p };
+}
+
+function drawStamp(ctx, w, h, lines) {
+  const fs = Math.round(Math.max(16, Math.min(w, h) * 0.024));
+  const lh = Math.round(fs * 1.32), padd = Math.round(fs * 0.7), margin = Math.round(fs * 0.9);
+  const maxW = w - 2 * margin - 2 * padd;
+  ctx.textBaseline = "top";
+  const rows = [];
+  lines.forEach(([k, v], i) => {
+    const label = k ? k + ": " : "";
+    ctx.font = "700 " + fs + "px system-ui, Roboto, sans-serif";
+    const lw = ctx.measureText(label).width;
+    ctx.font = (i === 0 ? "700 " : "500 ") + fs + "px system-ui, Roboto, sans-serif";
+    const words = String(v).split(" ");
+    let line = "", first = true;
+    words.forEach(wd => {
+      const test = line ? line + " " + wd : wd;
+      if (ctx.measureText(test).width + (first ? lw : 0) > maxW && line) { rows.push({ label: first ? label : "", text: line, bold: i === 0 }); first = false; line = wd; }
+      else line = test;
+    });
+    rows.push({ label: first ? label : "", text: line, bold: i === 0 });
+  });
+  let boxW = 0;
+  rows.forEach(r => {
+    ctx.font = "700 " + fs + "px system-ui, Roboto, sans-serif"; let ww = ctx.measureText(r.label).width;
+    ctx.font = (r.bold ? "700 " : "500 ") + fs + "px system-ui, Roboto, sans-serif"; ww += ctx.measureText(r.text).width;
+    boxW = Math.max(boxW, ww);
+  });
+  boxW = Math.min(boxW + 2 * padd, w - 2 * margin);
+  const boxH = rows.length * lh + 2 * padd - (lh - fs);
+  const x = margin, y = h - margin - boxH;
+  ctx.fillStyle = "rgba(0,0,0,0.58)";
+  const r = fs * 0.5;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + boxW - r, y); ctx.quadraticCurveTo(x + boxW, y, x + boxW, y + r);
+  ctx.lineTo(x + boxW, y + boxH - r); ctx.quadraticCurveTo(x + boxW, y + boxH, x + boxW - r, y + boxH);
+  ctx.lineTo(x + r, y + boxH); ctx.quadraticCurveTo(x, y + boxH, x, y + boxH - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.fill();
+  ctx.fillStyle = "#00a862"; ctx.fillRect(x, y + r, Math.max(3, fs * 0.18), boxH - 2 * r);
+  rows.forEach((row, i) => {
+    let tx = x + padd; const ty = y + padd + i * lh;
+    ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = fs * 0.15;
+    if (row.label) { ctx.font = "700 " + fs + "px system-ui, Roboto, sans-serif"; ctx.fillStyle = "#9ff0c9"; ctx.fillText(row.label, tx, ty); tx += ctx.measureText(row.label).width; }
+    ctx.font = (row.bold ? "700 " : "500 ") + fs + "px system-ui, Roboto, sans-serif"; ctx.fillStyle = "#ffffff"; ctx.fillText(row.text, tx, ty);
+    ctx.shadowBlur = 0;
+  });
+}
+
+function refreshItem() {
+  try {
+    const sd = stampData(item.file, item.meta, item.extra);
+    if (item.src) render(item.src, item.w, item.h, sd.lines);
+    else { const cv = $("prev"), c = cv.getContext("2d"); c.fillStyle = "#14261c"; c.fillRect(0, 0, cv.width, cv.height); drawStamp(c, cv.width, cv.height, sd.lines); }
+    item.data = sd;
+    $("resinfo").textContent = (item.kind === "foto" ? item.w + " × " + item.h + " px, tamanho original mantido. " : "O vídeo fica intacto. ") + (sd.p ? "Carimbo atualizado com " + sd.p.src.toLowerCase() + "." : "");
+  } catch (e) {}
+}
+
+async function readHead(file, n) { return await file.slice(0, n).arrayBuffer(); }
+
+async function loadBitmap(file) {
+  try { return await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch (e) {
+    return await new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = rej; img.src = URL.createObjectURL(file); });
+  }
+}
+
+function render(base, w, h, lines) {
+  const cv = $("prev");
+  cv.width = w; cv.height = h;
+  const ctx = cv.getContext("2d");
+  if (!ctx) throw new Error("canvas");
+  ctx.drawImage(base, 0, 0, w, h);
+  drawStamp(ctx, w, h, lines);
+  return cv;
+}
+
+function baseName(when) {
+  const s = v => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+  const c = s($("cli").value.trim()) || "obra";
+  const d = when;
+  return "obra_" + c + "_" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+}
+
+async function handlePhoto(file) {
+  $("camst").textContent = "Preparando a foto…";
+  let meta = {};
+  try { meta = CORE.parseExif(await readHead(file, 262144)); } catch (e) { meta = {}; }
+  if (meta.lat == null && $("man").value && !cur) useManual(true);
+  let bmp;
+  try { bmp = await loadBitmap(file); } catch (e) { $("camst").textContent = "Não consegui abrir esta imagem. Use o formato JPEG na câmera."; return; }
+  const w = bmp.width, h = bmp.height;
+  const sd = stampData(file, meta);
+  try { render(bmp, w, h, sd.lines); }
+  catch (e) { $("camst").textContent = "A foto é grande demais para este navegador desenhar o carimbo (" + w + "×" + h + "). Use a resolução de 12 MP na câmera. O original ainda pode ser salvo."; }
+  item = { file: file, kind: "foto", base: baseName(sd.when), data: sd, src: bmp, w: w, h: h, meta: meta, extra: null };
+  $("restit").textContent = "Foto com carimbo";
+  $("sjpg").textContent = "Salvar com carimbo"; $("spng").hidden = false;
+  $("resinfo").textContent = w + " × " + h + " px (" + (w * h / 1e6).toFixed(1) + " MP), tamanho original mantido. " +
+    (meta.lat != null ? "Coordenadas tiradas da própria foto." : sd.p ? "Coordenadas: " + sd.p.src.toLowerCase() + "." : "Sem coordenadas: ligue a localização na câmera, pegue o GPS ou digite.");
+  $("res").hidden = false; $("camst").textContent = "";
+  $("res").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
+async function handleVideo(file) {
+  $("camst").textContent = "Lendo o vídeo…";
+  let meta = {};
+  try {
+    const head = new Uint8Array(await readHead(file, 1048576));
+    let g = CORE.findXyz(head);
+    if (!g && file.size > 1048576) g = CORE.findXyz(new Uint8Array(await file.slice(Math.max(0, file.size - 4194304)).arrayBuffer()));
+    if (g) meta = { lat: g.lat, lon: g.lon, srcName: "GPS do vídeo" };
+  } catch (e) {}
+  if (meta.lat == null && $("man").value && !cur) useManual(true);
+  const url = URL.createObjectURL(file);
+  const vid = document.createElement("video");
+  vid.muted = true; vid.playsInline = true; vid.preload = "auto"; vid.src = url;
+  let ok = true;
+  try {
+    await new Promise((res, rej) => { vid.onloadeddata = res; vid.onerror = rej; setTimeout(rej, 15000); });
+    await new Promise(res => { vid.onseeked = res; vid.currentTime = Math.min(0.5, (vid.duration || 1) / 2); setTimeout(res, 4000); });
+  } catch (e) { ok = false; }
+  const dur = vid.duration && isFinite(vid.duration) ? Math.round(vid.duration) : null;
+  const extra = [["Vídeo", (dur != null ? Math.floor(dur / 60) + ":" + pad(dur % 60) + " min · " : "") + (vid.videoWidth ? vid.videoWidth + "×" + vid.videoHeight + " · " : "") + fmtNum(file.size / 1048576, 1) + " MB"]];
+  const sd = stampData(file, meta, extra);
+  if (ok && vid.videoWidth) { try { render(vid, vid.videoWidth, vid.videoHeight, sd.lines); } catch (e) { ok = false; } }
+  if (!ok || !vid.videoWidth) { const cv = $("prev"); cv.width = 1920; cv.height = 1080; const c = cv.getContext("2d"); c.fillStyle = "#14261c"; c.fillRect(0, 0, 1920, 1080); drawStamp(c, 1920, 1080, sd.lines); }
+  item = { file: file, kind: "video", base: baseName(sd.when), data: sd, meta: meta, url: url, src: ok && vid.videoWidth ? vid : null, w: vid.videoWidth || 1920, h: vid.videoHeight || 1080, extra: extra };
+  $("restit").textContent = "Vídeo: capa com carimbo";
+  $("sjpg").textContent = "Salvar capa com carimbo"; $("spng").hidden = true;
+  $("resinfo").textContent = "O vídeo fica intacto. Salve o original e a capa ou a ficha com os dados." + (meta.lat != null ? " Coordenadas tiradas do próprio vídeo." : "");
+  $("res").hidden = false; $("camst").textContent = "";
+  $("res").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
+// ---------- salvar ----------
+let dl = null;
+if (window.claude && window.claude.use) window.claude.use("downloads").then(x => { dl = x; }).catch(() => {});
+async function save(blob, name) {
+  if (dl) {
+    try { await dl.save({ filename: name, data: blob }); toast("Salvo: " + name); return; }
+    catch (e) {
+      if (e && e.code === "declined") { toast("Não salvou."); return; }
+      if (e && e.code === "rate_limited") { toast("Espere um instante e toque de novo."); return; }
+      if (e && e.code === "host_unavailable") { toast("Este app não salva arquivos. Abra a página no Chrome.", 7000); return; }
+    }
+  }
+  if (inFrame && !dl) { toast("Salvar ainda está carregando ou não é permitido aqui. Tente de novo em alguns segundos.", 6000); return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  toast("Salvo em Downloads: " + name, 5000);
+}
+const toBlob = (cv, type, q) => new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("blob")), type, q));
+
+$("sjpg").addEventListener("click", async () => {
+  if (!item) return;
+  try { const b = await toBlob($("prev"), "image/jpeg", 0.95); await save(b, item.base + (item.kind === "video" ? "_capa" : "") + ".jpg"); }
+  catch (e) { toast("Não consegui gerar a imagem. Salve o original.", 6000); }
+});
+$("spng").addEventListener("click", async () => {
+  if (!item) return;
+  toast("Gerando PNG, pode levar alguns segundos…", 8000);
+  try { const b = await toBlob($("prev"), "image/png"); await save(b, item.base + ".png"); }
+  catch (e) { toast("Não consegui gerar o PNG.", 6000); }
+});
+$("sorig").addEventListener("click", async () => {
+  if (!item) return;
+  const ext = (item.file.name.match(/\.(\w+)$/) || [])[1] || (item.kind === "video" ? (/webm/.test(item.file.type) ? "webm" : "mp4") : "jpg");
+  await save(item.file, item.base + "_original." + ext.toLowerCase());
+});
+function ficha() {
+  const L = item.data.lines.map(([k, v]) => (k ? k + ": " : "") + v);
+  const p = item.data.p;
+  if (p) { const u = CORE.toUTM(p.lat, p.lon); L.push("UTM numérico: zona " + u.zone + (u.south ? "S" : "N") + " E=" + u.E.toFixed(2) + " N=" + u.N.toFixed(2)); }
+  L.push("Arquivo: " + item.file.name + " (" + fmtNum(item.file.size / 1048576, 2) + " MB)");
+  return L.join("\r\n") + "\r\n";
+}
+$("stxt").addEventListener("click", async () => { if (item) await save(new Blob([ficha()], { type: "text/plain" }), item.base + "_ficha.txt"); });
+
+if (!inFrame && navigator.canShare) $("sshare").hidden = false;
+$("sshare").addEventListener("click", async () => {
+  if (!item) return;
+  try {
+    const files = [];
+    if (item.kind === "foto") files.push(new File([await toBlob($("prev"), "image/jpeg", 0.95)], item.base + ".jpg", { type: "image/jpeg" }));
+    else { files.push(new File([await toBlob($("prev"), "image/jpeg", 0.95)], item.base + "_capa.jpg", { type: "image/jpeg" })); files.push(item.file); }
+    if (!navigator.canShare({ files })) throw new Error("x");
+    await navigator.share({ files, title: item.base });
+  } catch (e) { if (!e || e.name !== "AbortError") toast("Não deu para compartilhar daqui. Use Salvar.", 6000); }
+});
+if (!inFrame && location.protocol === "https:" && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+$("savehint").textContent = inFrame ? "Os arquivos vão para a pasta Downloads do celular (aparecem na Galeria)." : "Os arquivos vão para a pasta Downloads do celular. Compartilhar envia para WhatsApp, Drive ou Galeria.";
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
