@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Postes no Mapa</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#00a862">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+  <button id="bVoltar" class="ico" aria-label="Voltar" hidden>‹</button>
+  <div class="tt"><h1 id="titulo">Postes no Mapa</h1><p id="subtitulo">Levantamento de rede em campo</p></div>
+  <button id="bConfig" class="ico" aria-label="Configurações">⚙</button>
+</header>
+
+<div id="aviso" class="aviso" hidden></div>
+
+<!-- Lista de obras -->
+<main id="vObras" class="view">
+  <div class="row">
+    <button id="bNova" class="main">+ Nova obra</button>
+  </div>
+  <div class="row">
+    <button id="bImportar">Abrir arquivo (backup, KML, GPX)</button>
+  </div>
+  <input type="file" id="fImport" accept=".json,.kml,.gpx,application/json,application/vnd.google-earth.kml+xml,application/gpx+xml,text/xml,*/*">
+  <div id="listaObras"></div>
+  <p class="hint">Os dados ficam guardados só neste celular. Faça backup de vez em quando em ⚙ Configurações.</p>
+</main>
+
+<!-- Mapa da obra -->
+<section id="vMapa" class="view full" hidden>
+  <div id="map"></div>
+  <div id="mira" hidden><div class="cruz"></div></div>
+  <div class="mapbtns">
+    <button id="bCamada" class="fab" aria-label="Trocar mapa">🗺</button>
+    <button id="bCentro" class="fab" aria-label="Ir para minha posição">◎</button>
+    <button id="bEnquadrar" class="fab" aria-label="Mostrar a obra inteira">⤢</button>
+  </div>
+  <div class="painel">
+    <div id="gpsLinha" class="gps">GPS: aguardando…</div>
+    <div id="liveLinha" class="live"></div>
+    <div id="origemLinha" class="origem"></div>
+    <div class="row tight" id="botoesMarcar">
+      <button id="bMarcarGPS" class="main">📍 Marcar aqui (GPS)</button>
+      <button id="bMarcarMapa" class="sec">✚ No mapa</button>
+    </div>
+    <div class="row tight" id="botoesMira" hidden>
+      <button id="bMiraOk" class="main">Marcar no centro da mira</button>
+      <button id="bMiraCancela" class="sec">Cancelar</button>
+    </div>
+  </div>
+</section>
+
+<!-- Pontos -->
+<main id="vPontos" class="view" hidden>
+  <div id="cardObra" class="card"></div>
+  <div id="tabelaPontos"></div>
+  <details id="resumoBox"><summary>Resumo para orçamento</summary><div id="resumo"></div></details>
+  <div class="row"><button id="bDigitar">Digitar coordenada</button><button id="bRenumerar">Renumerar pontos</button></div>
+</main>
+
+<!-- Seguir -->
+<main id="vSeguir" class="view" hidden>
+  <div class="row tight">
+    <button id="bAnt" class="sec" aria-label="Ponto anterior">◀</button>
+    <select id="selAlvo" aria-label="Ponto de destino"></select>
+    <button id="bProx" class="sec" aria-label="Próximo ponto">▶</button>
+  </div>
+  <div id="seta" aria-hidden="true"><svg viewBox="0 0 100 100"><g id="setaG"><polygon points="50,6 78,80 50,64 22,80" /></g></svg></div>
+  <div id="segDist" class="big">—</div>
+  <div id="segRumo" class="mid"></div>
+  <div id="segInfo" class="info"></div>
+  <div id="segDesc" class="card"></div>
+  <div class="row"><button id="bSegMaps" class="main">Abrir no Google Maps</button></div>
+  <p class="hint" id="segHint">A seta usa a bússola do celular. Segure o celular deitado e longe de ferro e de motor.</p>
+</main>
+
+<!-- Enviar -->
+<main id="vEnviar" class="view" hidden>
+  <section>
+    <h2>Mensagem para o WhatsApp</h2>
+    <label class="chk"><input type="checkbox" id="chkUTM"> Incluir UTM em cada ponto</label>
+    <textarea id="txtWhats" rows="9" readonly></textarea>
+    <div class="row"><button id="bShareTxt" class="main">Compartilhar texto</button><button id="bCopyTxt">Copiar</button></div>
+  </section>
+  <section>
+    <h2>Fotos dos pontos</h2>
+    <p class="hint" id="fotosInfo"></p>
+    <div class="row"><button id="bShareFotos" class="main">Compartilhar fotos com carimbo</button></div>
+    <p class="hint">Cada foto sai com o número do ponto, cliente, coordenadas, UTM, precisão e vão. Mande primeiro a mensagem com os pontos e depois as fotos.</p>
+  </section>
+  <section>
+    <h2>Link para a equipe</h2>
+    <p class="hint">Quem abrir o link no celular recebe a obra com todos os pontos e já entra no modo Seguir. As fotos não vão no link.</p>
+    <div class="row"><button id="bShareLink" class="main">Compartilhar link</button><button id="bCopyLink">Copiar link</button></div>
+  </section>
+  <section>
+    <h2>Arquivos</h2>
+    <div class="row"><button data-arq="kmz" class="main">KMZ com fotos (Google Earth)</button></div>
+    <div class="row"><button data-arq="kml">KML sem fotos</button><button data-arq="gpx">GPX (GPS)</button></div>
+    <div class="row"><button data-arq="csv">CSV (Excel)</button><button data-arq="json">Backup da obra</button></div>
+    <p class="hint">O KMZ abre no Google Earth com as fotos dentro de cada ponto. O KML e no Google My Maps. O CSV abre no Excel com coordenadas, UTM, vãos e descrição.</p>
+  </section>
+</main>
+
+<!-- Configurações -->
+<main id="vConfig" class="view" hidden>
+  <section>
+    <h2>Marcação pelo GPS</h2>
+    <label for="cfgMedia">Tempo de leitura em cada ponto</label>
+    <select id="cfgMedia"><option value="5">5 segundos</option><option value="10">10 segundos</option><option value="20">20 segundos</option><option value="30">30 segundos</option><option value="60">60 segundos</option></select>
+    <label for="cfgPrec">Avisar quando a precisão for pior que</label>
+    <select id="cfgPrec"><option value="3">3 m</option><option value="5">5 m</option><option value="8">8 m</option><option value="10">10 m</option><option value="15">15 m</option></select>
+    <label for="cfgFmt">Coordenadas na tela</label>
+    <select id="cfgFmt"><option value="dec">Graus decimais</option><option value="dms">Graus, minutos e segundos</option><option value="utm">UTM (SIRGAS 2000)</option></select>
+    <label class="chk"><input type="checkbox" id="cfgTela"> Manter a tela acesa com a obra aberta</label>
+  </section>
+  <section>
+    <h2>Mapa</h2>
+    <label for="cfgCamada">Mapa ao abrir</label>
+    <select id="cfgCamada"><option value="sat">Satélite</option><option value="ruas">Ruas</option><option value="nada">Sem mapa (só os pontos)</option><option value="pers">Personalizado</option></select>
+    <label for="cfgUrl">Endereço de mapa personalizado (opcional)</label>
+    <input type="text" id="cfgUrl" placeholder="https://servidor/{z}/{x}/{y}.png" autocomplete="off" inputmode="url">
+    <p class="hint">O mapa que você vê com internet fica guardado no celular e aparece sem sinal. Antes de ir para a obra, abra a área com internet e passe o dedo pelo trecho no zoom que vai usar. Sem mapa guardado, os pontos, as distâncias e o GPS funcionam do mesmo jeito.</p>
+    <p id="tilesInfo" class="hint"></p>
+    <label for="cfgLimite">Limite do mapa guardado</label>
+    <select id="cfgLimite"><option value="2000">2.000 quadros (~60 MB)</option><option value="5000">5.000 quadros (~150 MB)</option><option value="10000">10.000 quadros (~300 MB)</option></select>
+    <div class="row"><button id="bLimpaTiles">Apagar mapa guardado</button></div>
+  </section>
+  <section>
+    <h2>Backup</h2>
+    <label class="chk"><input type="checkbox" id="cfgFotos" checked> Incluir fotos no backup</label>
+    <div class="row"><button id="bBackupTudo" class="main">Salvar backup de todas as obras</button></div>
+    <p id="armInfo" class="hint"></p>
+  </section>
+  <section>
+    <h2>Sobre a precisão</h2>
+    <p class="hint">GPS de celular erra em geral de 3 a 5 m em céu aberto, e mais perto de árvores, casas e morros. Ficar parado alguns segundos em cada ponto ajuda a firmar a posição, mas não chega à precisão de um GPS de topografia (RTK). Cada ponto guarda a precisão informada pelo celular. As distâncias são calculadas no elipsoide (WGS84/SIRGAS 2000), com erro de cálculo abaixo de 1 mm; o erro que importa é o do GPS. Para projeto na Energisa, confira medidas críticas com trena ou topografia.</p>
+    <p class="hint">Mapas: satélite Esri (Esri, Maxar, Earthstar Geographics) e ruas OpenStreetMap (© colaboradores do OpenStreetMap). Biblioteca de mapa Leaflet (licença BSD). Versão <span id="versao"></span>.</p>
+  </section>
+</main>
+
+<nav id="nav" hidden>
+  <button data-v="vMapa" class="on"><span>🗺</span>Mapa</button>
+  <button data-v="vPontos"><span>☰</span>Pontos</button>
+  <button data-v="vSeguir"><span>➤</span>Seguir</button>
+  <button data-v="vEnviar"><span>↗</span>Enviar</button>
+</nav>
+
+<!-- Dados da obra -->
+<dialog id="dObra">
+  <form method="dialog" id="fObra">
+    <h2 id="dObraTit">Nova obra</h2>
+    <label for="oCliente">Cliente / nome da obra</label><input type="text" id="oCliente" required placeholder="Rubens da Silva Marcos">
+    <label for="oLocal">Local (linha, km, referência)</label><input type="text" id="oLocal" placeholder="Linha 134 Norte, km 2,5">
+    <label for="oMun">Município</label><input type="text" id="oMun" list="lMun" placeholder="Nova Brasilândia D'Oeste">
+    <label for="oServ">Serviço</label><input type="text" id="oServ" list="lServ" placeholder="Subestação MRT">
+    <div class="duo">
+      <div><label for="oKva">Trafo (kVA)</label><input type="text" id="oKva" inputmode="decimal" list="lKva" placeholder="25"></div>
+      <div><label for="oRede">Rede</label><select id="oRede"><option value="">—</option><option>MRT</option><option>Monofásica</option><option>Bifásica</option><option>Trifásica</option><option>Baixa tensão</option></select></div>
+    </div>
+    <div class="duo">
+      <div><label for="oTensao">Tensão</label><input type="text" id="oTensao" list="lTensao" placeholder="13,8 kV"></div>
+      <div><label for="oCabo">Cabo previsto</label><input type="text" id="oCabo" list="lCabo" placeholder="4 AWG CAA"></div>
+    </div>
+    <label for="oObs">Características / observações</label><textarea id="oObs" rows="3" placeholder="UC, acesso, cerca, travessias, ponto de derivação…"></textarea>
+    <div class="row"><button value="ok" class="main">Salvar</button><button value="cancel" formnovalidate type="button" data-close>Cancelar</button></div>
+    <div class="row" id="oExtra" hidden><button type="button" id="bDuplicar">Duplicar obra</button><button type="button" id="bExcluirObra" class="perigo">Excluir obra</button></div>
+  </form>
+</dialog>
+
+<!-- Leitura do GPS -->
+<dialog id="dMedia">
+  <h2 id="dMediaTit">Firmando a posição…</h2>
+  <p class="hint">Fique parado no ponto, com o celular na mão, sem cobrir a parte de cima.</p>
+  <div class="barra"><div id="mBarra"></div></div>
+  <div id="mInfo" class="info"></div>
+  <div class="row"><button id="bMediaOk" class="main" disabled>Usar esta posição</button><button id="bMediaCancela" type="button">Cancelar</button></div>
+</dialog>
+
+<!-- Ponto -->
+<dialog id="dPonto">
+  <form method="dialog" id="fPonto">
+    <h2 id="dPontoTit">Ponto</h2>
+    <div id="pPos" class="info"></div>
+    <label for="pPai">Ligado ao ponto (vão de rede)</label><select id="pPai"></select>
+    <div id="pVao" class="info"></div>
+    <label for="pTipo">Tipo</label>
+    <select id="pTipo"><option>Poste novo</option><option>Poste existente</option><option>Derivação na rede existente</option><option>Padrão de medição</option><option>Travessia (estrada, rio)</option><option>Referência</option><option>Outro</option></select>
+    <div class="duo">
+      <div><label for="pPoste">Poste</label><input type="text" id="pPoste" list="lPoste" placeholder="DT 11/300"></div>
+      <div><label for="pEstr">Estrutura</label><input type="text" id="pEstr" list="lEstr" placeholder="U1"></div>
+    </div>
+    <label for="pCabo">Cabo do vão até este ponto</label><input type="text" id="pCabo" list="lCabo" placeholder="4 AWG CAA">
+    <fieldset><legend>Equipamentos neste ponto</legend>
+      <label class="chk"><input type="checkbox" id="eTrafo"> Transformador</label>
+      <div id="eKvaBox" hidden><label for="eKva">Potência do trafo (kVA)</label><input type="text" id="eKva" inputmode="decimal" list="lKva"></div>
+      <label class="chk"><input type="checkbox" id="eChave"> Chave fusível</label>
+      <label class="chk"><input type="checkbox" id="ePara"> Para-raios</label>
+      <label class="chk"><input type="checkbox" id="eAterr"> Aterramento</label>
+      <label class="chk"><input type="checkbox" id="eEstai"> Estai</label>
+      <label class="chk"><input type="checkbox" id="eMed"> Padrão de medição</label>
+    </fieldset>
+    <label for="pObs">Observação</label><textarea id="pObs" rows="2" placeholder="Ex.: cerca de arame, brejo, passar pela porteira"></textarea>
+    <label>Fotos do local</label>
+    <div id="pFotos" class="fotos"></div>
+    <div class="row"><button type="button" id="bFoto">📷 Tirar foto</button><button type="button" id="bGaleria">🖼 Da galeria</button></div>
+    <p class="hint">Deixe na foto o piquete, estaca ou marca do local. Ao enviar, cada foto sai com o carimbo do ponto e das coordenadas.</p>
+    <input type="file" id="fFoto" accept="image/*" capture="environment">
+    <input type="file" id="fGaleria" accept="image/*" multiple>
+    <div class="row"><button value="ok" class="main">Salvar ponto</button><button value="cancel" type="button" data-close>Cancelar</button></div>
+  </form>
+</dialog>
+
+<!-- Detalhe do ponto -->
+<dialog id="dDet">
+  <h2 id="detTit">P1</h2>
+  <div id="detInfo" class="info"></div>
+  <div id="detFotos" class="fotos"></div>
+  <div class="row"><button id="detMaps" class="main">Google Maps</button><button id="detCopiar">Copiar coordenada</button></div>
+  <div class="row"><button id="detShare">Enviar este ponto</button><button id="detSeguir">Seguir até aqui</button></div>
+  <div class="row"><button id="detEditar">Editar</button><button id="detOrigem">Ligar o próximo a este</button></div>
+  <div class="row"><button id="detRemedir">Medir de novo pelo GPS</button><button id="detMover">Mover no mapa</button></div>
+  <div class="row"><button id="detExcluir" class="perigo">Excluir ponto</button><button type="button" data-close>Fechar</button></div>
+</dialog>
+
+<!-- Digitar coordenada -->
+<dialog id="dDig">
+  <form method="dialog" id="fDig">
+    <h2>Digitar coordenada</h2>
+    <label for="digTxt">Graus decimais, GMS ou UTM</label>
+    <input type="text" id="digTxt" placeholder="-11.7247, -62.3127  ou  20L 585340 8704458" autocomplete="off">
+    <div id="digInfo" class="info"></div>
+    <div class="row"><button value="ok" class="main">Continuar</button><button value="cancel" type="button" data-close>Cancelar</button></div>
+  </form>
+</dialog>
+
+<!-- Foto ampliada -->
+<dialog id="dFoto" class="foto">
+  <img id="fotoGrande" alt="Foto do ponto">
+  <div class="row"><button id="bFotoShare" class="main">Enviar com carimbo</button><button id="bFotoDel" class="perigo">Apagar</button><button type="button" data-close>Fechar</button></div>
+</dialog>
+
+<!-- Obra recebida -->
+<dialog id="dRecebida">
+  <h2>Obra recebida</h2>
+  <div id="recInfo" class="info"></div>
+  <div class="row"><button id="bRecOk" class="main">Guardar e seguir os pontos</button><button type="button" data-close>Agora não</button></div>
+</dialog>
+
+<datalist id="lPoste"><option>DT 10/150</option><option>DT 11/150</option><option>DT 11/300</option><option>DT 11/600</option><option>DT 12/300</option><option>DT 12/600</option><option>DT 12/1000</option><option>Circular 11/300</option><option>Circular 12/300</option><option>Madeira</option></datalist>
+<datalist id="lEstr"><option>U1</option><option>U2</option><option>U3</option><option>U4</option><option>N1</option><option>N2</option><option>N3</option><option>N4</option><option>M1</option><option>M2</option><option>M3</option><option>M4</option><option>B1</option><option>B2</option><option>B3</option><option>B4</option></datalist>
+<datalist id="lCabo"><option>4 AWG CAA</option><option>2 AWG CAA</option><option>1/0 AWG CAA</option><option>2/0 AWG CAA</option><option>4/0 AWG CAA</option><option>336,4 MCM CAA</option><option>Multiplexado BT</option></datalist>
+<datalist id="lKva"><option>5</option><option>10</option><option>15</option><option>25</option><option>30</option><option>37,5</option><option>45</option><option>75</option><option>112,5</option><option>150</option><option>225</option><option>300</option></datalist>
+<datalist id="lTensao"><option>13,8 kV</option><option>7,96 kV (MRT)</option><option>34,5 kV</option><option>19,92 kV (MRT)</option><option>220/127 V</option><option>240/120 V</option></datalist>
+<datalist id="lServ"><option>Subestação MRT</option><option>Subestação trifásica</option><option>Extensão de rede</option><option>Usina solar</option><option>Padrão de medição</option></datalist>
+<datalist id="lMun"><option>Nova Brasilândia D'Oeste</option><option>Novo Horizonte do Oeste</option><option>Rolim de Moura</option><option>Alta Floresta D'Oeste</option><option>São Miguel do Guaporé</option><option>Alvorada D'Oeste</option><option>Presidente Médici</option><option>Ji-Paraná</option><option>Jaru</option><option>Cacoal</option></datalist>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="leaflet.js"></script>
+<script src="geo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
