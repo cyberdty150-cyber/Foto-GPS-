@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculadora elétrica de campo</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#b45309">
+<link rel="icon" href="icon-192.png">
+<meta name="claude:search" content="Calculadora elétrica de campo para celular, sem internet: lista de equipamentos com potência (bombas de irrigação, secadores de café, motores), carga instalada, demanda, corrente, tipo de ligação Energisa, transformador, bitola de cabo e queda de tensão pela NBR 5410, e aba solar com cabo CC de string, cabo CA do inversor ao padrão e ao trafo e elevação de tensão.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#140d05);--ink:light-dark(#111014,#f3ece4);--mut:light-dark(#55505a,#b9ab9b);--acc:#b45309;--acc2:light-dark(#b45309,#f59e0b);--mist:light-dark(#fff6ea,#24170a);--line:light-dark(#e6d9c8,#3a2a18);--field:light-dark(#fff,#1c1208);--ok:light-dark(#0f7a3d,#4ade80);--bad:light-dark(#b42318,#f87171);--warn:light-dark(#8a5a00,#fbbf24)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header{background:var(--acc);color:#fff;padding:14px 16px 10px}
+header h1{margin:0;font-size:24px;line-height:1.1}
+header p{margin:4px 0 0;font-size:14px;opacity:.95}
+nav{display:flex;gap:4px;position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:6px 8px;overflow-x:auto}
+nav button{flex:1 0 auto;min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;font-weight:600;padding:6px 12px}
+nav button[aria-selected=true]{background:var(--acc);color:#fff}
+main{max-width:760px;margin:0 auto;padding:8px 14px 60px}
+section.tab{display:none}section.tab.on{display:block}
+h2{font-size:18px;margin:18px 0 8px}
+h3{font-size:16px;margin:14px 0 6px}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
+input,select{width:100%;font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 8px}
+button.b{font:inherit;font-weight:600;min-height:46px;padding:8px 14px;border-radius:12px;border:2px solid var(--acc2);background:transparent;color:var(--ink);cursor:pointer}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.row>*{flex:1 1 140px}
+details{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin:10px 0}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.res{background:var(--mist);border-radius:14px;padding:12px 14px;margin:10px 0;font-variant-numeric:tabular-nums}
+.big{font-size:22px;font-weight:700}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.warn{color:var(--warn);font-weight:600}
+.mem{font-size:13px;color:var(--mut);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:4px 6px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+tr.sel td{font-weight:700;background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.card{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0}
+.card .top{display:flex;gap:8px;align-items:flex-start}
+.card .top input{font-weight:600}
+.x{flex:0 0 44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:20px}
+.out{font-size:14px;margin-top:8px;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mut);margin-left:4px}
+.hint{font-size:13px;color:var(--mut)}
+.lib{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.lib button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;padding:10px 12px;min-height:44px}
+.lib .cat{font-size:13px;font-weight:700;color:var(--acc2);padding:8px 12px 4px;position:sticky;top:0;background:var(--bg)}
+dialog{border:0;border-radius:16px;padding:14px;width:min(560px,96vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header><h1>Calculadora elétrica de campo</h1><p>Cargas, cabos, queda de tensão e solar. Funciona sem internet.</p></header>
+<nav role="tablist">
+ <button role="tab" data-t="carga" aria-selected="true">Cargas</button>
+ <button role="tab" data-t="circ" aria-selected="false">Cabo</button>
+ <button role="tab" data-t="solar" aria-selected="false">Solar</button>
+ <button role="tab" data-t="conta" aria-selected="false">Conta</button>
+ <button role="tab" data-t="lib" aria-selected="false">Equipamentos</button>
+</nav>
+<main>
+
+<!-- ============ CARGAS ============ -->
+<section class="tab on" id="t-carga">
+ <h2>Instalação</h2>
+ <label for="c-sis">Rede / tensão</label><select id="c-sis"></select>
+ <div id="c-lista"></div>
+ <div class="row"><button class="b main" id="c-add">+ Adicionar equipamento</button><button class="b" id="c-limpar">Limpar lista</button></div>
+ <details><summary>Cabos dos circuitos (ajustes)</summary><div id="c-cabo"></div>
+  <div class="g2"><div><label for="c-fs">Fator de serviço dos motores</label><input id="c-fs" type="number" step="0.05" value="1.15"></div><div><label for="c-z">Impedância do trafo Z (%)</label><input id="c-z" type="number" step="0.1" value="3.5"></div></div>
+ </details>
+ <details><summary>Alimentador (trafo até o quadro)</summary>
+  <div class="g2"><div><label for="c-aL">Distância (m)</label><input id="c-aL" type="number" value="30"></div><div><label for="c-afd">Fator de demanda geral</label><input id="c-afd" type="number" step="0.05" value="1"></div><div><label for="c-resv">Reserva no trafo (%)</label><input id="c-resv" type="number" value="10"></div></div>
+  <div id="c-acabo"></div>
+ </details>
+ <div id="c-res"></div>
+ <div class="row"><button class="b" id="c-copy">Copiar resumo</button><button class="b" id="c-share">Compartilhar</button></div>
+</section>
+
+<!-- ============ CABO (circuito avulso) ============ -->
+<section class="tab" id="t-circ">
+ <h2>Cabo de um circuito</h2>
+ <label for="k-sis">Rede / tensão</label><select id="k-sis"></select>
+ <label for="k-lig">Ligação da carga</label><select id="k-lig"></select>
+ <div class="g2">
+  <div><label for="k-modo">Entrada</label><select id="k-modo"><option value="I">Corrente (A)</option><option value="W">Potência (W)</option><option value="kW">Potência (kW)</option><option value="cv">Motor (cv)</option></select></div>
+  <div><label for="k-val">Valor</label><input id="k-val" type="number" step="any" value="25"></div>
+  <div><label for="k-fp">Fator de potência</label><input id="k-fp" type="number" step="0.01" value="1"></div>
+  <div><label for="k-L">Distância só de ida (m)</label><input id="k-L" type="number" value="30"></div>
+ </div>
+ <div id="k-cabo"></div>
+ <div id="k-res"></div>
+ <div class="row"><button class="b" id="k-copy">Copiar resumo</button></div>
+</section>
+
+<!-- ============ SOLAR ============ -->
+<section class="tab" id="t-solar">
+ <h2>Placas e strings</h2>
+ <div class="g3">
+  <div><label for="s-pm">Placa (W)</label><input id="s-pm" type="number" value="620"></div>
+  <div><label for="s-voc">Voc (V)</label><input id="s-voc" type="number" step="any" value="49.5"></div>
+  <div><label for="s-isc">Isc (A)</label><input id="s-isc" type="number" step="any" value="15.9"></div>
+  <div><label for="s-vmp">Vmp (V)</label><input id="s-vmp" type="number" step="any" value="41.6"></div>
+  <div><label for="s-imp">Imp (A)</label><input id="s-imp" type="number" step="any" value="14.9"></div>
+  <div><label for="s-beta">Voc %/°C</label><input id="s-beta" type="number" step="0.01" value="-0.25"></div>
+  <div><label for="s-ns">Placas/string</label><input id="s-ns" type="number" value="13"></div>
+  <div><label for="s-np">Nº de strings</label><input id="s-np" type="number" value="8"></div>
+  <div><label for="s-tmin">Temp. mín. (°C)</label><input id="s-tmin" type="number" value="10"></div>
+ </div>
+ <h3>Cabo CC da string</h3>
+ <div class="g2">
+  <div><label for="s-Lcc">Distância placas → inversor (m)</label><input id="s-Lcc" type="number" value="30"></div>
+  <div><label for="s-pp">Strings em paralelo no mesmo cabo</label><input id="s-pp" type="number" value="1"></div>
+  <div><label for="s-inst">Instalação</label><select id="s-inst"><option value="livre">Ao ar livre (cabo solto)</option><option value="superficie">Sobre superfície</option><option value="juntos">Cabos encostados sobre superfície</option><option value="eletroduto">Em eletroduto</option></select></div>
+  <div><label for="s-tamb">Temp. ambiente do cabo (°C)</label><input id="s-tamb" type="number" value="45"></div>
+  <div><label for="s-limcc">Limite de queda CC (%)</label><input id="s-limcc" type="number" step="0.1" value="1"></div>
+  <div><label for="s-ncc">Strings lado a lado</label><input id="s-ncc" type="number" value="1"></div>
+ </div>
+ <h2>Inversor</h2>
+ <label for="s-invp">Modelo</label><select id="s-invp"></select>
+ <div class="g2">
+  <div><label for="s-pac">Potência CA (kW)</label><input id="s-pac" type="number" step="any" value="60"></div>
+  <div><label for="s-iac">Corrente CA máx. (A, da folha de dados)</label><input id="s-iac" type="number" step="any" placeholder="calculada se vazio"></div>
+  <div><label for="s-vdc">Tensão CC máx. (V)</label><input id="s-vdc" type="number" value="1100"></div>
+  <div><label for="s-sis">Rede / tensão</label><select id="s-sis"></select></div>
+ </div>
+ <label for="s-lig">Ligação do inversor</label><select id="s-lig"></select>
+ <h3>Trecho 1: inversor → padrão de medição</h3>
+ <div class="g2"><div><label for="s-L1">Distância (m)</label><input id="s-L1" type="number" value="40"></div><div></div></div>
+ <div id="s-cabo1"></div>
+ <h3>Trecho 2: padrão de medição → transformador</h3>
+ <div class="g2"><div><label for="s-L2">Distância (m)</label><input id="s-L2" type="number" value="30"></div><div><label for="s-icons">Corrente de consumo máx. (A)</label><input id="s-icons" type="number" value="125"></div></div>
+ <div id="s-cabo2"></div>
+ <h3>Transformador</h3>
+ <div class="g3">
+  <div><label for="s-kva">Potência (kVA)</label><input id="s-kva" type="number" step="any" value="75"></div>
+  <div><label for="s-z">Z (%)</label><input id="s-z" type="number" step="0.1" value="3.5"></div>
+  <div><label for="s-xr">X/R</label><input id="s-xr" type="number" step="0.1" value="1.5"></div>
+ </div>
+ <label for="s-vmed">Tensão medida no padrão sem gerar (V, mesma ligação do inversor)</label><input id="s-vmed" type="number" step="any" placeholder="usa a nominal se vazio">
+ <div id="s-res"></div>
+ <div class="row"><button class="b" id="s-copy">Copiar resumo</button><button class="b" id="s-share">Compartilhar</button></div>
+</section>
+
+
+<!-- ============ CONTA ============ -->
+<section class="tab" id="t-conta">
+ <h2>Consumo e conta de energia</h2>
+ <p class="hint">Previsão. Usa a lista da aba Cargas com os horários de uso abaixo, mais o consumo que o cliente já tem.</p>
+ <div class="g2">
+  <div><label for="co-base">Consumo atual (kWh/mês)</label><input id="co-base" type="number" value="600"></div>
+  <div><label for="co-dia">Parte do consumo atual de dia (%)</label><input id="co-dia" type="number" value="30"></div>
+  <div><label for="co-lig">Ligação</label><select id="co-lig"><option value="30">Monofásica (mínimo 30 kWh)</option><option value="50">Bifásica (mínimo 50 kWh)</option><option value="100" selected>Trifásica (mínimo 100 kWh)</option></select></div>
+  <div><label for="co-classe">Classe</label><select id="co-classe"><option value="rural">Rural B2</option><option value="res">Residencial B1</option><option value="com">Comercial B3</option></select></div>
+ </div>
+ <h3>Horário de uso dos equipamentos</h3>
+ <div id="co-itens"></div>
+ <details><summary>Tarifa e impostos (Energisa RO)</summary>
+  <div class="g2">
+   <div><label for="co-tar">Tarifa TUSD+TE sem impostos (R$/kWh)</label><input id="co-tar" type="number" step="0.0001" value="0.8857"></div>
+   <div><label for="co-fiob">Fio B sem impostos (R$/kWh)</label><input id="co-fiob" type="number" step="0.0001" value="0.28"></div>
+   <div><label for="co-icms">ICMS (%)</label><input id="co-icms" type="number" step="0.1" value="17"></div>
+   <div><label for="co-pis">PIS + COFINS (%)</label><input id="co-pis" type="number" step="0.01" value="9.25"></div>
+   <div><label for="co-band">Bandeira (R$/kWh)</label><input id="co-band" type="number" step="0.0001" value="0"></div>
+   <div><label for="co-desc">Desconto irrigação no horário reservado (%)</label><input id="co-desc" type="number" value="67"></div>
+   <div><label for="co-jan">Início do horário de irrigação (h)</label><input id="co-jan" type="number" step="0.5" value="21.5"></div>
+   <div></div>
+  </div>
+  <p class="hint">Tarifa B1 da Energisa RO a partir de 13/12/2026 é estimativa de notícia (R$ 0,8857). O Fio B de R$ 0,28 é estimativa: pegue os dois na conta do cliente. Desconto de irrigação na Região Norte: 67% no grupo B, por 8h30 por dia, fora das 17h às 21h30, com contrato e medidor próprio (Portaria MME 137/2026).</p>
+ </details>
+ <h3>Usina solar</h3>
+ <div class="g2">
+  <div><label for="co-ger">Geração da usina (kWh/mês)</label><input id="co-ger" type="number" value="2000"></div>
+  <div><label for="co-ano">Ano em que a usina liga</label><select id="co-ano"><option>2026</option><option selected>2027</option><option>2028</option></select></div>
+  <div><label for="co-hsp">Sol pleno no local (h/dia)</label><input id="co-hsp" type="number" step="0.1" value="4.9"></div>
+  <div><label for="co-pr">Rendimento do sistema (PR)</label><input id="co-pr" type="number" step="0.01" value="0.78"></div>
+  <div><label for="co-pm">Placa (W)</label><input id="co-pm" type="number" value="620"></div>
+  <div><label for="co-inv">Investimento total (R$)</label><input id="co-inv" type="number" placeholder="opcional"></div>
+ </div>
+ <div id="co-res"></div>
+ <div class="row"><button class="b" id="co-copy">Copiar resumo para o cliente</button></div>
+</section>
+
+<!-- ============ EQUIPAMENTOS ============ -->
+<section class="tab" id="t-lib">
+ <h2>Equipamentos guardados</h2>
+ <p class="hint">Estes ficam no celular e aparecem no "+ Adicionar equipamento". Os de catálogo trazem a fonte; os marcados "estimado" são valores típicos para você conferir na placa do motor.</p>
+ <div class="g2">
+  <div><label for="l-nome">Nome</label><input id="l-nome" placeholder="Ex.: Bomba do sítio do João"></div>
+  <div><label for="l-cat">Grupo</label><input id="l-cat" value="Meus equipamentos"></div>
+  <div><label for="l-pot">Potência</label><input id="l-pot" type="number" step="any"></div>
+  <div><label for="l-un">Unidade</label><select id="l-un"><option value="cv">cv (motor)</option><option value="hp">hp (motor)</option><option value="kW">kW</option><option value="W">W</option></select></div>
+  <div><label for="l-fases">Fases</label><select id="l-fases"><option value="3">Trifásico</option><option value="1">Monofásico</option></select></div>
+  <div><label for="l-fp">FP (cargas que não são motor)</label><input id="l-fp" type="number" step="0.01" value="1"></div>
+ </div>
+ <div class="row"><button class="b main" id="l-salvar">Guardar equipamento</button></div>
+ <h3>Meus equipamentos</h3><div id="l-meus"></div>
+ <h3>Lista pronta</h3><div id="l-pronta" class="hint"></div>
+ <details><summary>De onde vêm os números</summary><div class="mem" id="l-fontes"></div></details>
+</section>
+</main>
+
+<dialog id="dlg"><h3 style="margin-top:0">Adicionar equipamento</h3>
+ <div class="g2"><div><label for="dlg-q">Buscar</label><input id="dlg-q" placeholder="bomba, secador, chuveiro..." autocomplete="off"></div><div><label for="dlg-n">Quantidade</label><input id="dlg-n" type="number" value="1" min="1"></div></div>
+ <div class="lib" id="dlg-lista" style="margin-top:8px"></div>
+ <div class="row"><button class="b" id="dlg-fechar">Fechar</button></div>
+</dialog>
+<div id="toast" role="status"></div>
+<script src="calc.js"></script>
+<script>
+"use strict";
+const C = window.CALC, $ = id => document.getElementById(id);
+const f1 = (x,d=1) => (x==null||!isFinite(x)) ? "–" : Number(x).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const fs = s => (s==null) ? "–" : String(s).replace(".",",");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toast(t){ const e=$("toast"); e.textContent=t; e.classList.add("on"); setTimeout(()=>e.classList.remove("on"),1800); }
+const num = id => { const v=parseFloat(String($(id).value).replace(",",".")); return isFinite(v)?v:0; };
+
+// ---------------- Biblioteca ----------------
+const hp = "catálogo do fabricante (potências em hp; qual motor é qual foi estimado)";
+const KITS = [
+ ["Secadores de café – Palini & Alves", [
+  ["Secador PA-SR/05 (5 m³) com elevador", [["Cilindro",3],["Ventilador",2],["Elevador",1]]],
+  ["Secador PA-SR/05 (5 m³) sem elevador", [["Cilindro",3],["Ventilador",2]]],
+  ["Secador PA-SR/7.6 (7,6 m³) com elevador", [["Cilindro",3],["Ventilador",2],["Elevador",1]]],
+  ["Secador PA-SR/7.6 (7,6 m³) sem elevador", [["Cilindro",3],["Ventilador",2]]],
+  ["Secador PA-SR/10 (10 m³) com elevador", [["Cilindro",5],["Ventilador",5],["Elevador",2]]],
+  ["Secador PA-SR/10 (10 m³) sem elevador", [["Cilindro",5],["Ventilador",5]]],
+  ["Secador PA-SR/15 (15 m³) com elevador", [["Cilindro",5],["Ventilador",5],["Elevador",2]]],
+  ["Secador PA-SR/15 (15 m³) sem elevador", [["Cilindro",5],["Ventilador",5]]],
+  ["Aerador PA-AC/04", [["Aerador",12.5]]],
+  ["Aerador PA-AC/08", [["Aerador",30]]],
+  ["Aerador PA-AC/12", [["Aerador",30]]],
+  ["Benefício PA-DESC/1200C (30 sc/h)", [["Motor 1",1],["Motor 2",12.5],["Motor 3",30]]]
+ ], "hp", "cat", hp],
+ ["Secadores de café – Pinhalense", [
+  ["Secador SRE-150 (15 m³) completo", [["Secador",5],["Ventilador VC-045",5],["Elevador",3]]]
+ ], "hp", "cat", "processo de compra público do Governo de RO (2020), potências em HP"],
+ ["Fornalha e acessórios", [
+  ["Fornalha – rosca/ventilador (informar placa)", [["Fornalha",1]]]
+ ], "cv", "est", "estimado: os catálogos não trazem o motor da fornalha"]
+];
+function libPronta(){
+ const L=[];
+ for (const [cat, kits, un, fonte, nota] of KITS) for (const [nome, partes] of kits) L.push({cat, nome, kit:partes.map(([n,p])=>({nome:n,pot:p,un,fases:3,motor:true})), fonte, nota});
+ const bombas=[1,1.5,2,3,4,5,6,7.5,10,12.5,15,20,25,30,40,50,60,75,100];
+ for (const cv of bombas) L.push({cat:"Bombas de irrigação e motores trifásicos", nome:`Bomba / motor trifásico ${fs(cv)} cv`, kit:[{nome:`Bomba ${fs(cv)} cv`,pot:cv,un:"cv",fases:3,motor:true}], fonte:"gen"});
+ for (const cv of [0.5,1,1.5,2,3,5,7.5]) L.push({cat:"Bombas e motores monofásicos", nome:`Bomba / motor monofásico ${fs(cv)} cv`, kit:[{nome:`Motor mono ${fs(cv)} cv`,pot:cv,un:"cv",fases:1,motor:true}], fonte:"gen"});
+ const est=(cat,nome,pot,un,fases,motor,fp)=>L.push({cat,nome,kit:[{nome,pot,un,fases,motor,fp:fp||1}],fonte:"est"});
+ const R="Rural (valor típico, conferir placa)";
+ est(R,"Picadeira de forragem 5 cv",5,"cv",3,true);
+ est(R,"Triturador / moinho de martelo 7,5 cv",7.5,"cv",3,true);
+ est(R,"Resfriador de leite 1.000 L (compressor 3 cv)",3,"cv",3,true);
+ est(R,"Ordenhadeira (bomba de vácuo 2 cv)",2,"cv",3,true);
+ est(R,"Compressor de ar 2 cv",2,"cv",1,true);
+ est(R,"Serra circular / desempenadeira 3 cv",3,"cv",3,true);
+ const H="Casa e comércio (valor típico)";
+ est(H,"Chuveiro 5.500 W",5500,"W",1,false,1);
+ est(H,"Chuveiro 7.500 W",7500,"W",1,false,1);
+ est(H,"Torneira elétrica 5.500 W",5500,"W",1,false,1);
+ est(H,"Ar-condicionado 9.000 BTU",900,"W",1,false,.9);
+ est(H,"Ar-condicionado 12.000 BTU",1200,"W",1,false,.9);
+ est(H,"Ar-condicionado 18.000 BTU",1800,"W",1,false,.9);
+ est(H,"Ar-condicionado 24.000 BTU",2400,"W",1,false,.9);
+ est(H,"Geladeira",250,"W",1,false,.8);
+ est(H,"Freezer horizontal",350,"W",1,false,.8);
+ est(H,"Micro-ondas",1400,"W",1,false,.95);
+ est(H,"Forno elétrico",2000,"W",1,false,1);
+ est(H,"Máquina de lavar",1000,"W",1,false,.8);
+ est(H,"Bomba d'água 1/2 cv",0.5,"cv",1,true);
+ est(H,"Iluminação LED (total)",500,"W",1,false,.95);
+ est(H,"Tomadas de uso geral (total)",1500,"W",1,false,.9);
+ return L;
+}
+const LIB_PRONTA = libPronta();
+const store = {get:(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d;}catch(e){return d;}}, set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
+let MEUS = store.get("calcps.meus", []);
+function libTudo(){ return MEUS.map(m=>({cat:m.cat||"Meus equipamentos", nome:m.nome, kit:[{nome:m.nome,pot:m.pot,un:m.un,fases:m.fases,motor:m.un==="cv"||m.un==="hp",fp:m.fp||1}], fonte:"meu"})).concat(LIB_PRONTA); }
+
+// ---------------- Formulário de cabo reutilizável ----------------
+function caboForm(pre, d){
+ const met = Object.entries(C.METODOS).map(([k,v])=>`<option value="${k}"${k===d.metodo?" selected":""}>${esc(v)}</option>`).join("");
+ return `<div class="g2">
+ <div><label for="${pre}-mat">Material</label><select id="${pre}-mat"><option value="cu"${d.mat==="cu"?" selected":""}>Cobre</option><option value="al"${d.mat==="al"?" selected":""}>Alumínio</option></select></div>
+ <div><label for="${pre}-isol">Isolação</label><select id="${pre}-isol"><option value="pvc"${d.isol==="pvc"?" selected":""}>PVC 70 °C</option><option value="xlpe"${d.isol==="xlpe"?" selected":""}>EPR/XLPE 90 °C (HEPR)</option></select></div>
+ </div>
+ <label for="${pre}-met">Como o cabo passa</label><select id="${pre}-met">${met}</select>
+ <div class="g2">
+ <div><label for="${pre}-flex">Tipo do condutor (cobre)</label><select id="${pre}-flex"><option value="1"${d.flex!==false?" selected":""}>Cabo flexível (classe 5)</option><option value="0"${d.flex===false?" selected":""}>Rígido / fio (classe 1-2)</option></select></div>
+ <div><label for="${pre}-t">Temp. ambiente (°C)</label><input id="${pre}-t" type="number" value="${d.t??35}"></div>
+ <div><label for="${pre}-n">Circuitos juntos no mesmo eletroduto</label><input id="${pre}-n" type="number" value="${d.n??1}"></div>
+ <div><label for="${pre}-lim">Limite de queda (%)</label><input id="${pre}-lim" type="number" step="0.1" value="${d.lim??4}"></div>
+ </div>`;
+}
+function caboLer(pre){ return {mat:$(pre+"-mat").value, isol:$(pre+"-isol").value, metodo:$(pre+"-met").value, flex:$(pre+"-flex").value==="1", tAmb:num(pre+"-t"), nCirc:Math.max(1,num(pre+"-n")), lim:num(pre+"-lim")}; }
+function sisOpts(sel, val){ sel.innerHTML = Object.entries(C.SIS).map(([k,s])=>`<option value="${k}"${k===val?" selected":""}>${esc(s.nome)}</option>`).join(""); }
+const LIGNOME = {"3":"Trifásica","FF":"Entre fases","FN":"Fase-neutro"};
+function ligOpts(sel, sk, val){ const ls=C.ligacoes(sk); sel.innerHTML = ls.map(l=>`<option value="${l}"${l===val?" selected":""}>${LIGNOME[l]} – ${C.tensaoLig(sk,l)} V</option>`).join(""); if(!ls.includes(val)) sel.value=ls[0]; }
+const matNome = (m,isol) => (m==="al"?"alumínio":"cobre")+" "+(isol==="xlpe"?"EPR/XLPE":"PVC");
+
+function tabelaSecoes(r, Ib){
+ const sel = r.sel ? r.sel.s : null;
+ const rows = r.linhas.filter(l => l.s <= Math.max(sel||0, r.sCap||0, r.sDv||0, 4)*2.2 || l.s===sel).slice(0,9);
+ return `<table><tr><th>mm²</th><th>Iz corrigida (A)</th><th>Queda (V)</th><th>Queda (%)</th></tr>${rows.map(l=>`<tr class="${l.s===sel?"sel":""}"><td>${fs(l.s)}</td><td>${f1(l.Iz,0)}</td><td>${f1(l.dv)}</td><td>${f1(l.pct,2)}</td></tr>`).join("")}</table>`;
+}
+function textoCabo(r, o){
+ if (!r.sel) return `<span class="bad">Nenhuma seção até 300 mm² atende. Use cabos em paralelo ou reveja o trecho.</span>`;
+ return `${fs(r.sel.s)} mm² ${matNome(o.mat,o.isol)}, disjuntor ${r.In} A, queda ${f1(r.sel.pct,2)} %`;
+}
+function memCabo(r, o, Ib){
+ return `Ib = ${f1(Ib)} A · V = ${r.V} V · método ${o.metodo}, ${r.nc} condutores carregados
+Fatores: temperatura ${f1(r.ft,2)} × agrupamento ${f1(r.fa,2)} = ${f1(r.f,2)}
+Capacidade: disjuntor In = ${r.In} A ≥ Ib, e Iz ≥ In → ${fs(r.sCap)} mm²
+Queda: ΔV = ${r.k===2?"2":"√3"}·Ib·L·(R·cosφ + X·senφ), R a ${r.tC} °C, X = ${f1(C.X_KM,2)} Ω/km → limite ${f1(o.lim,1)} % → ${fs(r.sDv)} mm²${r.sMin?`\nMínimo: ${fs(r.sMin)} mm²`:""}
+Escolhida: a maior das três.`;
+}
+
+// ---------------- Aba CARGAS ----------------
+let PROJ = store.get("calcps.proj", {sis:"tri220", itens:[]});
+function itemPot(it){ // potência de saída em W
+ const p = it.pot||0; return it.un==="cv"? p*C.CV_W : it.un==="hp"? p*745.7 : it.un==="kW"? p*1000 : p; }
+function itemCV(it){ return itemPot(it)/C.CV_W; }
+function defaultsItem(it, sk){
+ if (it.motor){ const t=C.motorTipico(itemCV(it), it.fases===3); if (it.eta==null) it.eta=t.eta; if (it.fp==null) it.fp=t.fp; if (!it.partida) it.partida = (it.fases===3 && itemCV(it)>5) ? "soft" : "direta"; }
+ if (it.fp==null) it.fp=1; if (it.qtd==null) it.qtd=1; if (it.fd==null) it.fd=1; if (it.L==null) it.L=20;
+ const ls=C.ligacoes(sk);
+ if (!it.lig || !ls.includes(it.lig)) it.lig = it.fases===3 ? (ls.includes("3")?"3":ls[0]) : (ls.includes("FF") && (sk==="bi220"||sk==="tri220"||sk==="mono240") ? "FF" : "FN");
+ return it;
+}
+function addKit(e, qtdKit){
+ for (const p of e.kit){ const it = {nome: e.kit.length>1 ? `${e.nome.replace(/ (com|sem) elevador| completo/,"")} – ${p.nome}` : p.nome, pot:p.pot, un:p.un, fases:p.fases, motor:p.motor, fp:p.motor?null:(p.fp||1), qtd:qtdKit, fonte:e.fonte};
+  PROJ.itens.push(defaultsItem(it, PROJ.sis)); }
+ salvarProj(); renderCarga();
+}
+function salvarProj(){ store.set("calcps.proj", PROJ); }
+const OPTPART = [["direta","Partida direta"],["yd","Estrela-triângulo"],["soft","Soft-starter"],["inversor","Inversor de frequência"]];
+function renderCarga(){
+ sisOpts($("c-sis"), PROJ.sis);
+ const box=$("c-lista");
+ if (!PROJ.itens.length){ box.innerHTML = `<p class="hint">Toque em "+ Adicionar equipamento" e escolha bombas, secadores, chuveiros etc. A potência já vem preenchida e você pode mudar.</p>`; calcCarga(); return; }
+ box.innerHTML = PROJ.itens.map((it,i)=>{
+  const ls=C.ligacoes(PROJ.sis);
+  const lig = ls.map(l=>`<option value="${l}"${l===it.lig?" selected":""}>${LIGNOME[l]} ${C.tensaoLig(PROJ.sis,l)} V</option>`).join("");
+  const tag = it.fonte==="cat"?"catálogo":it.fonte==="est"?"estimado":it.fonte==="meu"?"meu":"";
+  return `<div class="card" data-i="${i}">
+  <div class="top"><input data-k="nome" value="${esc(it.nome)}" aria-label="Nome"><button class="x" data-del="${i}" aria-label="Remover">×</button></div>
+  <div class="g3">
+   <div><label>Qtd.</label><input data-k="qtd" type="number" value="${it.qtd}"></div>
+   <div><label>Potência</label><input data-k="pot" type="number" step="any" value="${it.pot}"></div>
+   <div><label>Unidade</label><select data-k="un">${["cv","hp","kW","W"].map(u=>`<option${u===it.un?" selected":""}>${u}</option>`).join("")}</select></div>
+   <div><label>Fases do equip.</label><select data-k="fases"><option value="3"${it.fases===3?" selected":""}>Trifásico</option><option value="1"${it.fases===1?" selected":""}>Monofásico</option></select></div>
+   <div><label>Ligação</label><select data-k="lig">${lig}</select></div>
+   <div><label>Distância (m)</label><input data-k="L" type="number" value="${it.L}"></div>
+  </div>
+  <details><summary>Rendimento, FP, demanda${it.motor?", partida":""}${tag?` <span class="tag">${tag}</span>`:""}</summary>
+   <div class="g3">
+    ${it.motor?`<div><label>Rendimento</label><input data-k="eta" type="number" step="0.01" value="${it.eta}"></div>`:""}
+    <div><label>FP</label><input data-k="fp" type="number" step="0.01" value="${it.fp}"></div>
+    <div><label>Fator de demanda</label><input data-k="fd" type="number" step="0.05" value="${it.fd}"></div>
+    ${it.motor?`<div style="grid-column:1/-1"><label>Partida</label><select data-k="partida">${OPTPART.map(([k,v])=>`<option value="${k}"${k===it.partida?" selected":""}>${v}</option>`).join("")}</select></div>`:""}
+   </div>
+  </details>
+  <div class="out" id="c-out-${i}"></div></div>`;}).join("");
+ calcCarga();
+}
+$("c-lista").addEventListener("input", ev => {
+ const card = ev.target.closest(".card"), k = ev.target.dataset.k; if (!card||!k) return;
+ const it = PROJ.itens[+card.dataset.i];
+ let v = ev.target.value; if (["qtd","pot","L","eta","fp","fd"].includes(k)) v = parseFloat(String(v).replace(",",".")) || 0; if (k==="fases") v=+v;
+ it[k]=v;
+ if (k==="un") { it.motor = (v==="cv"||v==="hp"); if (!it.motor) { it.eta=null; } else { it.eta=null; it.fp=null; } defaultsItem(it,PROJ.sis); salvarProj(); renderCarga(); return; }
+ if (k==="fases"||(k==="pot"&&it.motor)) { if (k==="fases"){ it.lig=null; } if (it.motor){ const t=C.motorTipico(itemCV(it), it.fases===3); it.eta=t.eta; it.fp=t.fp; } defaultsItem(it,PROJ.sis); salvarProj(); if (k==="fases") { renderCarga(); return; } }
+ salvarProj(); calcCarga();
+});
+$("c-lista").addEventListener("click", ev => { const d=ev.target.dataset.del; if (d!=null){ PROJ.itens.splice(+d,1); salvarProj(); renderCarga(); } });
+$("c-sis").addEventListener("change", ()=>{ PROJ.sis=$("c-sis").value; PROJ.itens.forEach(it=>{it.lig=null; defaultsItem(it,PROJ.sis);}); salvarProj(); renderCarga(); });
+function doisToques(btn, acao){ if (btn.dataset.arm){ delete btn.dataset.arm; btn.textContent=btn.dataset.txt; acao(); return; } btn.dataset.txt=btn.textContent; btn.dataset.arm="1"; btn.textContent="Toque de novo para apagar"; setTimeout(()=>{ if(btn.dataset.arm){ delete btn.dataset.arm; btn.textContent=btn.dataset.txt; } },4000); }
+$("c-limpar").addEventListener("click", ev=>{ if (!PROJ.itens.length) return; doisToques(ev.currentTarget, ()=>{ PROJ.itens=[]; salvarProj(); renderCarga(); }); });
+
+let RES_CARGA = "";
+function calcCarga(){
+ const sk=PROJ.sis, s=C.SIS[sk], cab=caboLer("cc"), fsv=num("c-fs")||1, Z=num("c-z")||3.5;
+ let kWinst=0, kVAdem=0, kWdem=0, motMono=0, motTri=0, maiorMotor=null, avisos=[], linhasTxt=[], tem3=false;
+ PROJ.itens.forEach((it,i)=>{
+  const out=$("c-out-"+i); const q=it.qtd||0; const Pout=itemPot(it);
+  const Pin = it.motor ? Pout/(it.eta||1) : Pout; const fp=it.fp||1;
+  if (it.fases===3 && s.tipo!=="3"){ if(out) out.innerHTML=`<span class="bad">Equipamento trifásico: precisa de rede trifásica.</span>`; avisos.push(`${it.nome}: é trifásico e a rede escolhida não é.`); kWinst+=Pin*q/1000; kWdem+=Pin*q*it.fd/1000; kVAdem+=Pin*q*it.fd/fp/1000; tem3=true; return; }
+  if (it.fases===3) tem3=true;
+  const lig = it.fases===3 ? "3" : (it.lig==="3"?"FF":it.lig);
+  const Iu = C.corrente(Pin, sk, lig, fp); // corrente de 1 unidade
+  const Ib = it.motor ? Iu*fsv : Iu;
+  const o = {Ib, sk, lig, ...cab, L:it.L||0, cos:fp, sMin: cab.mat==="al"?16:(it.motor||Pout>=1000?2.5:1.5)};
+  const r = C.dimensiona(o);
+  kWinst += Pin*q/1000; kWdem += Pin*q*it.fd/1000; kVAdem += Pin*q*it.fd/fp/1000;
+  if (it.motor){ const cv=itemCV(it)*q; if (it.fases===3) motTri+=cv; else motMono+=cv;
+   if (!maiorMotor || itemCV(it)>maiorMotor.cv) maiorMotor={cv:itemCV(it), I:Iu, V:C.tensaoLig(sk,lig), lig, partida:it.partida, nome:it.nome}; }
+  const cada = q>1 ? ` (cada um, ${q} circuitos)` : "";
+  if (out) out.innerHTML = `${f1(Pin/1000,2)} kW na entrada · <b>${f1(Iu)} A</b>${it.motor?` (cabo para ${f1(Ib)} A com FS ${f1(fsv,2)})`:""}<br>Circuito${cada}: <b>${textoCabo(r,o)}</b>`;
+  linhasTxt.push(`- ${q}× ${it.nome}: ${f1(Pin/1000,2)} kW, ${f1(Iu)} A, ${r.sel?`${fs(r.sel.s)} mm², disj. ${r.In} A, queda ${f1(r.sel.pct,2)} % em ${it.L} m`:"sem cabo até 300 mm²"}`);
+ });
+ const fdg = num("c-afd")||1; const Sd = kVAdem*fdg, Pd=kWdem*fdg;
+ // alimentador
+ const tri = s.tipo==="3";
+ const ligA = tri?"3":(s.tipo==="2"?"FF":"FN"), VA=C.tensaoLig(sk,ligA);
+ const IA = tri ? Sd*1000/(Math.sqrt(3)*VA) : Sd*1000/VA;
+ const cabA = caboLer("ca"); const fpm = Sd>0 ? Pd/Sd : 1;
+ const oA = {Ib:IA, sk, lig:ligA, ...cabA, L:num("c-aL"), cos:fpm, sMin:cabA.mat==="al"?16:2.5};
+ const rA = IA>0 ? C.dimensiona(oA) : null;
+ // ligação Energisa
+ const E=C.ENERGISA; let lig="", ligOk=true;
+ if (kWinst<=0) lig="–";
+ else if (kWinst>E.cargaBT) { lig=`Carga instalada acima de ${E.cargaBT} kW: atendimento com transformador exclusivo (subestação).`; }
+ else if (maiorMotor && maiorMotor.cv>E.motMax) lig=`Motor acima de ${E.motMax} cv não é ligado em baixa tensão da rede: transformador exclusivo.`;
+ else if (tem3 && C.SIS[sk].tipo!=="3") lig = "Tem equipamento trifásico: precisa de rede trifásica (ou trocar por motor monofásico, ou usar inversor de frequência).";
+ else if (tem3 || motMono>E.motMonoB || Pd>E.B) lig = (Pd>E.T || motTri>E.motTriTotal) ? `Passa do limite do trifásico em BT (${E.T} kW de demanda, ${E.motTriTotal} cv em motores): transformador exclusivo.` : "Trifásico (Tipo T).";
+ else if (Pd>E.M220 || motMono>E.motMonoM) lig = "Bifásico (Tipo B) ou trifásico.";
+ else if (Pd>E.M127) lig = "Monofásico 220 V (se a rede tiver) ou bifásico.";
+ else lig = "Monofásico atende pela carga.";
+ if (maiorMotor && C.SIS[sk].tipo==="3" && maiorMotor.cv>E.partidaTri && maiorMotor.partida==="direta") avisos.push(`${maiorMotor.nome}: motor trifásico acima de ${E.partidaTri} cv pede partida com redução (estrela-triângulo, soft-starter ou inversor).`);
+ if (motMono>0 && sk!=="mono240" && sk!=="mono440" && motMono>E.motMonoB) avisos.push(`Motores monofásicos somam ${f1(motMono)} cv; em rede da Energisa o limite é ${E.motMonoM} cv no monofásico e ${E.motMonoB} cv no bifásico.`);
+ // trafo
+ const lista = tri ? C.TRAFO3 : C.TRAFO1; const resv=1+num("c-resv")/100; const kva = lista.find(k=>k>=Sd*resv-1e-9);
+ let partidaTxt="";
+ if (maiorMotor && kva){ const fator=C.PARTIDA[maiorMotor.partida]||7; const Sst = (maiorMotor.lig==="3"?Math.sqrt(3):1)*maiorMotor.V*maiorMotor.I*fator/1000; const Scc=kva/(Z/100); const dip=Sst/(Sst+Scc)*100;
+  partidaTxt = `Partida do maior motor (${f1(maiorMotor.cv)} cv, ${OPTPART.find(x=>x[0]===maiorMotor.partida)[1].toLowerCase()}): afundamento de tensão ≈ <span class="${dip>10?"bad":dip>5?"warn":"ok"}">${f1(dip)} %</span> no trafo de ${fs(kva)} kVA.`; }
+ const resA = rA ? (rA.sel ? `<b>${textoCabo(rA,oA)}</b> (${f1(IA)} A)` : `<span class="bad">${f1(IA)} A: acima de 300 mm², use cabos em paralelo.</span>`) : "–";
+ $("c-res").innerHTML = `<div class="res">
+  <div>Carga instalada: <span class="big">${f1(kWinst,2)} kW</span></div>
+  <div>Demanda: <b>${f1(Pd,2)} kW · ${f1(Sd,2)} kVA</b> · corrente ${f1(IA)} A em ${VA} V</div>
+  <div style="margin-top:6px">Ligação: <b>${lig}</b></div>
+  <div>Transformador: <b>${kva?fs(kva)+" kVA "+(tri?"trifásico":"monofásico"):"acima da lista"}</b>${kva?` (carregamento ${f1(Sd/kva*100,0)} %)`:""}</div>
+  ${partidaTxt?`<div>${partidaTxt}</div>`:""}
+  <div style="margin-top:6px">Alimentador ${num("c-aL")} m: ${resA}</div>
+  ${avisos.length?`<div class="warn" style="margin-top:6px">${avisos.map(esc).join("<br>")}</div>`:""}
+  ${rA&&rA.sel?`<details><summary>Memória do alimentador</summary><div class="mem">${memCabo(rA,oA,IA)}</div>${tabelaSecoes(rA)}</details>`:""}
+  <div class="mem">Motores: P entrada = P eixo ÷ rendimento; I = P ÷ (√3·V·FP) no trifásico, P ÷ (V·FP) no mono. Rendimento e FP típicos de motor de 4 polos, confira a placa. Demanda = Σ potência × qtd × fator de demanda ÷ FP. Limites de ligação: Energisa NDU-001 v6.3 (2025), conferir a versão vigente. Trafo sugerido pela demanda mais a reserva escolhida, da lista padrão (conferir com a Energisa).</div>
+ </div>`;
+ RES_CARGA = `INSTALAÇÃO – ${s.nome}\n${linhasTxt.join("\n")}\nCarga instalada: ${f1(kWinst,2)} kW\nDemanda: ${f1(Pd,2)} kW / ${f1(Sd,2)} kVA (${f1(IA)} A em ${VA} V)\nLigação: ${lig}\nTrafo sugerido: ${kva?fs(kva)+" kVA":"–"}\nAlimentador ${num("c-aL")} m: ${rA&&rA.sel?`${fs(rA.sel.s)} mm², disj. ${rA.In} A, queda ${f1(rA.sel.pct,2)} %`:"–"}${avisos.length?"\nAvisos: "+avisos.join(" "):""}\n(Rascunho para conferência do responsável técnico.)`;
+}
+
+// ---------------- Diálogo de equipamentos ----------------
+function renderDlg(){
+ const q=$("dlg-q").value.trim().toLowerCase(); const L=libTudo().filter(e=>!q || (e.nome+" "+e.cat).toLowerCase().includes(q));
+ let html="", cat=null;
+ L.forEach(e=>{ const idx = libTudo().indexOf(e); if (e.cat!==cat){ cat=e.cat; html+=`<div class="cat">${esc(cat)}</div>`; }
+  const pot = e.kit.map(p=>`${fs(p.pot)} ${p.un}`).join(" + ");
+  html+=`<button data-e="${idx}">${esc(e.nome)}<br><span class="hint">${pot}${e.fonte==="est"?" · estimado":e.fonte==="cat"?" · catálogo":""}</span></button>`; });
+ $("dlg-lista").innerHTML = html || `<p class="hint" style="padding:10px">Nada encontrado. Cadastre na aba Equipamentos.</p>`;
+}
+$("c-add").addEventListener("click", ()=>{ $("dlg-q").value=""; $("dlg-n").value=1; renderDlg(); try{ $("dlg").showModal(); }catch(e){ $("dlg").setAttribute("open",""); } });
+$("dlg-q").addEventListener("input", renderDlg);
+const fecharDlg=()=>{ try{ $("dlg").close(); }catch(e){ $("dlg").removeAttribute("open"); } };
+$("dlg-fechar").addEventListener("click", fecharDlg);
+$("dlg-lista").addEventListener("click", ev=>{ const b=ev.target.closest("button[data-e]"); if(!b) return; const e=libTudo()[+b.dataset.e];
+ const q = Math.max(1, Math.round(num("dlg-n"))); addKit(e, q); fecharDlg(); toast("Adicionado"); });
+
+// ---------------- Aba CABO ----------------
+function calcCirc(){
+ const sk=$("k-sis").value, lig=$("k-lig").value, modo=$("k-modo").value, v=num("k-val"), fp=num("k-fp")||1, cab=caboLer("kc"), L=num("k-L");
+ let I;
+ if (modo==="I") I=v; else if (modo==="cv"){ const t=C.motorTipico(v, lig==="3"); I=C.corrente(v*C.CV_W/t.eta, sk, lig, fp); }
+ else I=C.corrente(modo==="kW"?v*1000:v, sk, lig, fp);
+ const o={Ib:I, sk, lig, ...cab, L, cos:fp, sMin: cab.mat==="al"?16:2.5};
+ const r=C.dimensiona(o);
+ $("k-res").innerHTML = `<div class="res"><div>Corrente: <b>${f1(I)} A</b></div>
+  <div class="big" style="margin:6px 0">${r.sel?`${fs(r.sel.s)} mm² · disjuntor ${r.In} A`:"Não atende até 300 mm²"}</div>
+  <div>Pela capacidade: <b>${fs(r.sCap)} mm²</b> · pela queda (${f1(cab.lim,1)} %): <b>${fs(r.sDv)} mm²</b></div>
+  ${r.sel?`<div>Queda: ${f1(r.sel.dv)} V = <b>${f1(r.sel.pct,2)} %</b>, tensão na carga ≈ ${f1(r.V-r.sel.dv)} V</div>`:""}
+  ${tabelaSecoes(r)}<div class="mem">${memCabo(r,o,I)}</div></div>`;
+ RES_CIRC = `CABO – ${C.SIS[sk].nome}, ${LIGNOME[lig]} ${r.V} V\nCorrente ${f1(I)} A, ${L} m, ${matNome(cab.mat,cab.isol)}, método ${cab.metodo}\n${r.sel?`${fs(r.sel.s)} mm², disjuntor ${r.In} A, queda ${f1(r.sel.pct,2)} %`:"Não atende até 300 mm²"}\nCapacidade: ${fs(r.sCap)} mm² · Queda: ${fs(r.sDv)} mm²\n(Rascunho para conferência do responsável técnico.)`;
+ store.set("calcps.circ", {sk,lig,modo,v,fp,L,cab});
+}
+let RES_CIRC="";
+
+// ---------------- Aba SOLAR ----------------
+const INV = [["Digitar os dados",null,null,null],
+ ["3 kW monofásico 220 V",3,"bi220","FF"],["5 kW monofásico 220 V",5,"bi220","FF"],["6 kW monofásico 220 V",6,"bi220","FF"],["8 kW monofásico 220 V",8,"bi220","FF"],["10 kW monofásico 220 V",10,"bi220","FF"],
+ ["10 kW trifásico 220 V",10,"tri220","3"],["15 kW trifásico 220 V",15,"tri220","3"],["20 kW trifásico 220 V",20,"tri220","3"],["25 kW trifásico 220 V",25,"tri220","3"],["30 kW trifásico 220 V",30,"tri220","3"],["37,5 kW trifásico 220 V",37.5,"tri220","3"],["50 kW trifásico 220 V",50,"tri220","3"],["60 kW trifásico 220 V",60,"tri220","3"],["75 kW trifásico 220 V",75,"tri220","3"],
+ ["50 kW trifásico 380 V",50,"tri380","3"],["60 kW trifásico 380 V",60,"tri380","3"],["75 kW trifásico 380 V",75,"tri380","3"],["100 kW trifásico 380 V",100,"tri380","3"]];
+let RES_SOLAR="";
+function calcSolar(){
+ const pm=num("s-pm"), voc=num("s-voc"), isc=num("s-isc"), vmp=num("s-vmp"), imp=num("s-imp"), beta=num("s-beta"), ns=Math.max(1,num("s-ns")), np=Math.max(1,num("s-np")), tmin=num("s-tmin");
+ const kWp=pm*ns*np/1000, pac=num("s-pac"), sk=$("s-sis").value, lig=$("s-lig").value;
+ const vocMax = ns*voc*(1+beta/100*(tmin-25)), vdc=num("s-vdc");
+ const cc = C.dimensionaCC({Isc:isc, Imp:imp, Vmp:vmp*ns, np:Math.max(1,num("s-pp")), L:num("s-Lcc"), inst:$("s-inst").value, tAmb:num("s-tamb"), nCirc:Math.max(1,num("s-ncc")), lim:num("s-limcc"), tCond:70, sMin:4});
+ const V = C.tensaoLig(sk, lig);
+ const Iinv = num("s-iac") || (lig==="3" ? pac*1000/(Math.sqrt(3)*V) : pac*1000/V);
+ // trecho 1
+ const cab1=caboLer("s1"), o1={Ib:Iinv, sk, lig, ...cab1, L:num("s-L1"), cos:1, sMin:cab1.mat==="al"?16:2.5, fProt:1.25};
+ const r1=C.dimensiona(o1);
+ // trecho 2
+ const Icons=num("s-icons"), cab2=caboLer("s2"), Ib2=Math.max(Iinv, Icons);
+ const o2={Ib:Ib2, sk, lig, ...cab2, L:num("s-L2"), cos:1, sMin:cab2.mat==="al"?16:2.5};
+ const r2=C.dimensiona(o2);
+ // elevação na injeção (fp = 1)
+ const k=C.kQueda(lig);
+ const up1 = r1.sel ? k*Iinv*num("s-L1")/1000*r1.sel.R : null;
+ const up2 = r2.sel ? k*Iinv*num("s-L2")/1000*r2.sel.R : null;
+ const kva=num("s-kva")||75, Z=num("s-z")||3.5, XR=num("s-xr")||1.5;
+ const upT = C.quedaTrafo(pac, kva, Z, XR, 1, true); // %
+ const pct = x => x==null?null:x/V*100;
+ const upTot = (pct(up1)||0)+(pct(up2)||0)+upT;
+ const vmed = num("s-vmed") || V; const vInv = vmed*(1+upTot/100);
+ const lim105=V*1.05, trip=V*1.10;
+ const estado = vInv>trip ? `<span class="bad">acima de 110 %: o inversor deve desligar por sobretensão</span>` : vInv>lim105 ? `<span class="warn">acima de 105 % da nominal (faixa adequada); risco de desligar com a rede alta</span>` : `<span class="ok">dentro da faixa</span>`;
+ // queda no consumo (trecho 2 + trafo), fp 0,92
+ const dn2 = r2.sel ? C.quedaV(k, Icons, num("s-L2"), r2.sel.R, 0.92) : null;
+ const Scons = (lig==="3"?Math.sqrt(3):1)*V*Icons/1000; const dnT = C.quedaTrafo(Scons, kva, Z, XR, 0.92, false);
+ const dnTot = (pct(dn2)||0)+dnT;
+ const ratio = pac>0 ? kWp/pac : 0;
+ $("s-res").innerHTML = `<div class="res">
+  <div>Usina: <span class="big">${f1(kWp,2)} kWp</span> · inversor ${f1(pac,1)} kW · relação CC/CA ${f1(ratio,2)}</div>
+  <div>Voc da string no frio (${tmin} °C): <b class="${vocMax>vdc?"bad":"ok"}">${f1(vocMax,0)} V</b> ${vocMax>vdc?`passa dos ${vdc} V do inversor`:`(máx. ${vdc} V)`}</div>
+  <h3>Cabo CC da string</h3>
+  <div><b>${cc.sel?fs(cc.sel.s)+" mm² cabo solar":"não atende"}</b> · Ib = 1,25·Isc = ${f1(cc.Ib)} A · queda ${cc.sel?f1(cc.sel.pct,2):"–"} % · perda ${cc.sel?f1(cc.sel.perda,0):"–"} W por cabo</div>
+  <div class="hint">Pela corrente: ${fs(cc.sCap)} mm² · pela queda (${f1(num("s-limcc"),1)} %): ${fs(cc.sDv)} mm²</div>
+  <h3>Trecho 1: inversor → padrão (${num("s-L1")} m)</h3>
+  <div>Corrente do inversor ${f1(Iinv)} A · <b>${textoCabo(r1,o1)}</b></div>
+  <div>Elevação de tensão ao injetar: <b>${f1(pct(up1),2)} %</b> (${f1(up1)} V)</div>
+  <h3>Trecho 2: padrão → trafo (${num("s-L2")} m)</h3>
+  <div>Corrente de projeto ${f1(Ib2)} A · <b>${textoCabo(r2,o2)}</b></div>
+  <div>Elevação ao injetar: <b>${f1(pct(up2),2)} %</b> · queda no consumo (${f1(Icons,0)} A): <b>${f1(pct(dn2),2)} %</b></div>
+  <h3>Transformador ${fs(kva)} kVA</h3>
+  <div>Elevação no trafo com ${f1(pac,1)} kW: <b>${f1(upT,2)} %</b> · queda no consumo: <b>${f1(dnT,2)} %</b>${pac>kva?` · <span class="bad">inversor maior que o trafo</span>`:""}</div>
+  <div style="margin-top:8px">Elevação total na injeção: <span class="big">${f1(upTot,2)} %</span></div>
+  <div>Tensão estimada no inversor gerando: <b>${f1(vInv,1)} V</b> (rede ${f1(vmed,1)} V) – ${estado}</div>
+  <div>Queda total no consumo (trafo + trecho 2): <b>${f1(dnTot,2)} %</b></div>
+  <details><summary>Memória</summary><div class="mem">Placas: ${ns} × ${np} = ${ns*np} de ${pm} W
+Voc,máx = ${ns}·${voc}·[1 + (${beta}/100)·(${tmin} − 25)] = ${f1(vocMax,0)} V
+CC: Ib = 1,25·Isc·strings no cabo; queda = 2·Imp·L·R, cabo estanhado a 70 °C, sobre Vmp da string (${f1(vmp*ns,0)} V); capacidade EN 50618 (ambiente até 60 °C) ou NBR 5410 B1 em eletroduto
+Trecho 1: disjuntor ≥ 1,25 × corrente do inversor (confira o manual do inversor)
+${memCabo(r1,o1,Iinv)}
+Elevação = ${k===2?"2":"√3"}·I·L·R (FP 1, R a ${r1.tC} °C)
+Trecho 2: ${memCabo(r2,o2,Ib2)}
+Trafo: R% = Z/√(1+(X/R)²) = ${f1(Z/Math.sqrt(1+XR*XR),2)} %; elevação ≈ (P/S)·R% com FP 1; consumo com FP 0,92
+Faixa adequada ≈ 92 % a 105 % da nominal (PRODIST Módulo 8); desligamento do inversor por sobretensão em 110 % (NBR 16149). Conferir os valores vigentes e os ajustes do inversor.
+Considera o trafo sem outras cargas e a geração máxima (pior caso para elevação).</div></details>
+ </div>`;
+ RES_SOLAR = `SOLAR – ${f1(kWp,2)} kWp, inversor ${f1(pac,1)} kW, ${C.SIS[sk].nome}\nString: ${ns} placas × ${np} strings, Voc frio ${f1(vocMax,0)} V\nCabo CC: ${cc.sel?fs(cc.sel.s)+" mm²":"–"}, queda ${cc.sel?f1(cc.sel.pct,2):"–"} %\nInversor → padrão ${num("s-L1")} m: ${r1.sel?`${fs(r1.sel.s)} mm², disj. ${r1.In} A, elevação ${f1(pct(up1),2)} %`:"–"}\nPadrão → trafo ${num("s-L2")} m: ${r2.sel?`${fs(r2.sel.s)} mm², elevação ${f1(pct(up2),2)} %, queda consumo ${f1(pct(dn2),2)} %`:"–"}\nTrafo ${fs(kva)} kVA: elevação ${f1(upT,2)} %\nElevação total: ${f1(upTot,2)} % → ${f1(vInv,1)} V no inversor\n(Rascunho para conferência do responsável técnico.)`;
+ const st={}; document.querySelectorAll("#t-solar input,#t-solar select").forEach(e=>st[e.id]=e.value); store.set("calcps.solar", st);
+}
+
+
+// ---------------- Aba CONTA ----------------
+let RES_CONTA="";
+const hh = x => { const h=Math.floor(x), m=Math.round((x-h)*60); return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0"); };
+function defaultsUso(it){ if (it.hIni==null) it.hIni=7; if (it.hFim==null) it.hFim=17; if (it.uso==null) it.uso = it.motor?85:100; if (it.dias==null) it.dias=30; if (it.irrig==null) it.irrig=false; return it; }
+function renderConta(){
+ const box=$("co-itens");
+ if (!PROJ.itens.length){ box.innerHTML=`<p class="hint">Nenhum equipamento na aba Cargas. Adicione lá (bombas, secador etc.) para simular o consumo de cada um.</p>`; calcConta(); return; }
+ box.innerHTML = PROJ.itens.map((it,i)=>{ defaultsUso(it); return `<div class="card" data-i="${i}"><b>${it.qtd}× ${esc(it.nome)}</b> <span class="hint">${fs(it.pot)} ${it.un}</span>
+  <div class="g3">
+   <div><label>Liga às (h)</label><input data-u="hIni" type="number" step="0.5" value="${it.hIni}"></div>
+   <div><label>Desliga às (h)</label><input data-u="hFim" type="number" step="0.5" value="${it.hFim}"></div>
+   <div><label>Dias no mês</label><input data-u="dias" type="number" value="${it.dias}"></div>
+   <div><label>${it.motor?"Carga do motor (%)":"Uso da potência (%)"}</label><input data-u="uso" type="number" value="${it.uso}"></div>
+   <div style="grid-column:span 2"><label><input data-u="irrig" type="checkbox" style="width:auto"${it.irrig?" checked":""}> Irrigação com desconto no horário reservado</label></div>
+  </div><div class="out" id="co-out-${i}"></div></div>`; }).join("");
+ calcConta();
+}
+$("co-itens").addEventListener("input", ev=>{ const card=ev.target.closest(".card"), k=ev.target.dataset.u; if(!card||!k) return; const it=PROJ.itens[+card.dataset.i];
+ it[k] = k==="irrig" ? ev.target.checked : (parseFloat(String(ev.target.value).replace(",","."))||0); salvarProj(); calcConta(); });
+function ligadoMeiaHora(ini, fim, j){ const t=j/2+0.25; ini=((ini%24)+24)%24; fim=((fim%24)+24)%24; if (ini===fim) return true; return ini<fim ? (t>=ini && t<fim) : (t>=ini || t<fim); }
+function calcConta(){
+ const N=48, load=new Array(N).fill(0), loadD=new Array(N).fill(0), gen=new Array(N).fill(0);
+ const base=num("co-base"), pdia=Math.min(100,Math.max(0,num("co-dia")))/100;
+ const jan=num("co-jan"), desc=num("co-desc")/100;
+ const naJanela = j => ligadoMeiaHora(jan, jan+8.5, j);
+ // consumo atual: dia (7h-17h) e noite, kWh/mês por meia hora
+ for (let j=0;j<N;j++){ const dia = j>=14 && j<34; load[j] += base*(dia ? pdia/20 : (1-pdia)/28); }
+ const porItem=[];
+ PROJ.itens.forEach((it,i)=>{ defaultsUso(it); const Pin = (it.motor? itemPot(it)/(it.eta||1) : itemPot(it))/1000*(it.qtd||0)*(it.uso/100);
+  let kwh=0, kwhD=0;
+  for (let j=0;j<N;j++) if (ligadoMeiaHora(it.hIni,it.hFim,j)){ const e=Pin*0.5*it.dias; load[j]+=e; kwh+=e; if (it.irrig && naJanela(j)){ loadD[j]+=e; kwhD+=e; } }
+  porItem.push({it,kwh,kwhD,i}); });
+ // tarifas finais
+ const icms=num("co-icms")/100, pc=num("co-pis")/100, div=(1-icms)*(1-pc), T=num("co-tar"), band=num("co-band"), FB=num("co-fiob");
+ const tFin=(T+band)/div, tFinD=(T*(1-desc)+band)/div, fbFin=FB/div;
+ const minimo=+$("co-lig").value;
+ porItem.forEach(p=>{ const o=$("co-out-"+p.i); const custo=(p.kwh-p.kwhD)*tFin + p.kwhD*tFinD; if(o) o.innerHTML=`${f1(p.kwh,0)} kWh/mês · sem usina ≈ <b>R$ ${f1(custo,2)}</b>/mês${p.kwhD>0?` (${f1(p.kwhD,0)} kWh com desconto)`:""}`; });
+ if ($("co-itens").querySelector(".card")) PROJ.itens.forEach((it,i)=>{ if (it.irrig){ const a=((it.hIni%24)+24)%24; const fora = [...Array(N).keys()].some(j=>ligadoMeiaHora(it.hIni,it.hFim,j)&&!naJanela(j)); const o=$("co-out-"+i); if(o&&fora) o.innerHTML+=`<br><span class="warn">Parte do horário fica fora da janela de desconto (${hh(jan%24)} às ${hh((jan+8.5)%24)}).</span>`; }});
+ if (jan%24<21.5 && (jan+8.5)%24>17 && jan%24>=8.5) {} // janela simples
+ // geração
+ const G=num("co-ger"); let soma=0; for (let j=0;j<N;j++){ const t=j/2+0.25; gen[j]= (t>6&&t<18) ? Math.sin(Math.PI*(t-6)/12) : 0; soma+=gen[j]; } for (let j=0;j<N;j++) gen[j]=soma? gen[j]/soma*G : 0;
+ let L=0, LD=0, AUTO=0, INJ=0, IMPn=0, IMPd=0, Ldia=0;
+ for (let j=0;j<N;j++){ L+=load[j]; LD+=loadD[j]; if (j>=12&&j<36) Ldia+=load[j]; const a=Math.min(load[j],gen[j]); AUTO+=a; INJ+=gen[j]-a; const imp=load[j]-a; const fD = load[j]>0? loadD[j]/load[j] : 0; IMPd+=imp*fD; IMPn+=imp*(1-fD); }
+ const semUsina = Math.max(minimo*T, (L-LD)*(T+band) + LD*(T*(1-desc)+band)) / div;
+ const conta = pct => { const compN=Math.min(INJ,IMPn), compD=Math.min(INJ-compN,IMPd);
+  const e=(IMPn-compN)*(T+band) + (IMPd-compD)*(T*(1-desc)+band) + compN*FB*pct + compD*FB*(1-desc)*pct;
+  return {valor:Math.max(minimo*T, e)/div, comp:compN+compD, sobra:INJ-compN-compD, fb:(compN*FB*pct+compD*FB*(1-desc)*pct)/div}; };
+ const anoIni=+$("co-ano").value, PCT={2026:.60,2027:.75,2028:.90};
+ const anos=[anoIni, anoIni+1, anoIni+2].map(a=>({a, pct: PCT[a]??.90, prem: !(a in PCT)}));
+ const linhas = anos.map(x=>({...x, ...conta(x.pct)}));
+ const kwp = G/(num("co-hsp")*30*num("co-pr")||1); const nPl=Math.ceil(kwp*1000/(num("co-pm")||620));
+ const inv=num("co-inv"); let pb="";
+ if (inv>0){ let acum=0, ano=0; while (acum<inv && ano<40){ const x=linhas[Math.min(ano,2)]; const econ=(semUsina-x.valor)*12*Math.pow(0.995,ano); if (econ<=0) break; if (acum+econ>=inv){ ano+= (inv-acum)/econ; acum=inv; break; } acum+=econ; ano++; } pb = acum>=inv ? `${f1(ano,1)} anos` : "não volta com essas premissas"; }
+ const r = x => `R$ ${f1(x,2)}`;
+ $("co-res").innerHTML = `<div class="res">
+  <div>Consumo previsto: <span class="big">${f1(L,0)} kWh/mês</span> · de dia (6h–18h) ${f1(Ldia/L*100||0,0)} %</div>
+  <div>Sem usina: <b>${r(semUsina)}/mês</b></div>
+  <div class="hint">Preço do kWh da rede com impostos: ${r(tFin)}${LD>0?` · irrigação no horário reservado ${r(tFinD)}`:""} · Fio B por kWh compensado: ${r(fbFin)} × percentual do ano</div>
+  <h3>Com usina de ${f1(G,0)} kWh/mês (≈ ${f1(kwp,1)} kWp, ${nPl} placas de ${num("co-pm")} W)</h3>
+  <div>Usado na hora da geração: <b>${f1(AUTO,0)} kWh</b> · injetado: <b>${f1(INJ,0)} kWh</b> · puxado da rede (noite e nuvem): <b>${f1(IMPn+IMPd,0)} kWh</b></div>
+  <table><tr><th>Ano</th><th>Fio B</th><th>Conta/mês</th><th>Economia/mês</th></tr>${linhas.map(x=>`<tr><td>${x.a}${x.prem?"*":""}</td><td>${f1(x.pct*100,0)} %</td><td>${r(x.valor)}</td><td>${r(semUsina-x.valor)}</td></tr>`).join("")}</table>
+  ${linhas[0].sobra>1?`<div>Sobra de crédito: ${f1(linhas[0].sobra,0)} kWh/mês, que fica guardada por até 60 meses ou pode ir para outra conta do mesmo titular.</div>`:""}
+  ${G<L*0.8?`<div class="warn">A usina gera menos que o consumo previsto; a diferença é paga pela tarifa cheia.</div>`:""}
+  ${pb?`<div style="margin-top:6px">Retorno do investimento: <b>${pb}</b></div>`:""}
+  <div class="mem">Previsão, não garantia. Consumo dos equipamentos = potência de entrada × carga × horas × dias. Geração distribuída das 6h às 18h em curva de sol; o que coincide com o consumo é autoconsumo, o resto é injetado e compensa o que vem da rede, pagando o Fio B (60 % em 2026, 75 % em 2027, 90 % em 2028; *de 2029 em diante a regra da ANEEL ainda vale conferir, usei 90 %). Conta mínima: ${minimo} kWh. Impostos por dentro: ÷ (1 − ICMS) ÷ (1 − PIS/COFINS). Usina: kWp = geração ÷ (sol pleno × 30 × PR). Retorno com perda de 0,5 % ao ano na geração e tarifa parada. Não inclui iluminação pública nem bandeira, se zerada. Confira tarifa, Fio B e ICMS na conta do cliente.</div>
+ </div>`;
+ RES_CONTA = `PREVISÃO DE CONSUMO E ECONOMIA\nConsumo previsto: ${f1(L,0)} kWh/mês\nConta sem usina: ${r(semUsina)}/mês\nUsina de ${f1(G,0)} kWh/mês\n${linhas.map(x=>`${x.a}: conta ${r(x.valor)}/mês, economia ${r(semUsina-x.valor)}/mês`).join("\n")}${inv>0?`\nInvestimento total: ${r(inv)} · retorno estimado: ${pb}`:""}\nValores estimados; podem mudar com tarifa, consumo e clima.`;
+ const st={}; document.querySelectorAll("#t-conta > .g2 input,#t-conta > .g2 select,#t-conta details input").forEach(e=>st[e.id]=e.value); store.set("calcps.conta", st);
+}
+
+// ---------------- Aba EQUIPAMENTOS ----------------
+function renderLib(){
+ $("l-meus").innerHTML = MEUS.length ? MEUS.map((m,i)=>`<div class="card"><div class="top"><div style="flex:1"><b>${esc(m.nome)}</b><br><span class="hint">${esc(m.cat)} · ${fs(m.pot)} ${m.un} · ${m.fases===3?"trifásico":"monofásico"}</span></div><button class="x" data-ldel="${i}" aria-label="Apagar">×</button></div></div>`).join("") : `<p class="hint">Nenhum ainda.</p>`;
+ const cats={}; LIB_PRONTA.forEach(e=>{cats[e.cat]=(cats[e.cat]||0)+1;});
+ $("l-pronta").innerHTML = Object.entries(cats).map(([c,n])=>`${esc(c)}: ${n}`).join("<br>");
+ $("l-fontes").textContent = `Palini & Alves: catálogos PA-SR (folder.pdf e pasr.pdf), aerador PA-AC e PA-DESC/1200C em palinialves.com.br. As potências vêm em hp e o catálogo não diz qual motor é qual; a divisão cilindro/ventilador/elevador é estimada.
+Pinhalense SRE-150: processo de compra público do Governo de Rondônia (2020).
+Fornalhas, bombas, rurais e casa: valores típicos, confira a placa.
+Capacidade de condução: NBR 5410:2004, tabelas 36 a 39; temperatura pela fórmula da tabela 40; agrupamento tabelas 42 e 45.
+Resistência dos condutores: IEC 60228 (classe 5 flexível, classe 2, estanhado), corrigida pela temperatura.
+Cabo solar: EN 50618, anexo A (conferir catálogo do fabricante).
+Ligações e motores: Energisa NDU-001 versão 6.3 (2025). Conferir a versão vigente da Energisa Rondônia.
+Tudo aqui é rascunho para conferência do responsável técnico, com ART ou TRT.`;
+}
+$("l-salvar").addEventListener("click", ()=>{ const nome=$("l-nome").value.trim(), pot=num("l-pot"); if(!nome||!pot){ toast("Preencha nome e potência"); return; }
+ MEUS.push({nome, cat:$("l-cat").value.trim()||"Meus equipamentos", pot, un:$("l-un").value, fases:+$("l-fases").value, fp:num("l-fp")||1}); store.set("calcps.meus", MEUS); $("l-nome").value=""; $("l-pot").value=""; renderLib(); toast("Guardado"); });
+$("l-meus").addEventListener("click", ev=>{ const d=ev.target.dataset.ldel; if(d!=null) doisToques(ev.target, ()=>{ MEUS.splice(+d,1); store.set("calcps.meus",MEUS); renderLib(); }); });
+
+// ---------------- Compartilhar ----------------
+async function copiar(t){ try{ await navigator.clipboard.writeText(t); toast("Copiado"); }catch(e){ toast("Não deu para copiar aqui"); } }
+async function compartilhar(t){ if (navigator.share){ try{ await navigator.share({text:t}); }catch(e){} } else copiar(t); }
+$("c-copy").onclick=()=>copiar(RES_CARGA); $("c-share").onclick=()=>compartilhar(RES_CARGA);
+$("k-copy").onclick=()=>copiar(RES_CIRC);
+$("co-copy").onclick=()=>compartilhar(RES_CONTA);
+$("s-copy").onclick=()=>copiar(RES_SOLAR); $("s-share").onclick=()=>compartilhar(RES_SOLAR);
+
+// ---------------- Abas e início ----------------
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click", ()=>{
+ document.querySelectorAll("nav button").forEach(x=>x.setAttribute("aria-selected", x===b?"true":"false"));
+ document.querySelectorAll("section.tab").forEach(s=>s.classList.toggle("on", s.id==="t-"+b.dataset.t));
+ store.set("calcps.aba", b.dataset.t); if (b.dataset.t==="conta") renderConta(); try{window.scrollTo(0,0);}catch(e){} }));
+
+function init(){
+ // Cargas
+ $("c-cabo").innerHTML = caboForm("cc", {mat:"cu", isol:"pvc", metodo:"B1", t:35, n:1, lim:4});
+ $("c-acabo").innerHTML = caboForm("ca", {mat:"al", isol:"xlpe", metodo:"E", t:35, n:1, lim:4});
+ ["c-cabo","c-acabo"].forEach(id=>$(id).addEventListener("input", calcCarga));
+ ["c-fs","c-z","c-aL","c-afd","c-resv"].forEach(id=>$(id).addEventListener("input", calcCarga));
+ PROJ.itens.forEach(it=>defaultsItem(it, PROJ.sis));
+ renderCarga();
+ // Cabo
+ const ci = store.get("calcps.circ", null);
+ $("k-cabo").innerHTML = caboForm("kc", ci?{mat:ci.cab.mat,isol:ci.cab.isol,metodo:ci.cab.metodo,flex:ci.cab.flex,t:ci.cab.tAmb,n:ci.cab.nCirc,lim:ci.cab.lim}:{mat:"cu",isol:"pvc",metodo:"B1",t:35,n:1,lim:4});
+ sisOpts($("k-sis"), ci?ci.sk:"bi220"); ligOpts($("k-lig"), $("k-sis").value, ci?ci.lig:"FF");
+ if (ci){ $("k-modo").value=ci.modo; $("k-val").value=ci.v; $("k-fp").value=ci.fp; $("k-L").value=ci.L; }
+ $("k-sis").addEventListener("change", ()=>{ ligOpts($("k-lig"), $("k-sis").value, $("k-lig").value); calcCirc(); });
+ document.querySelectorAll("#t-circ input,#t-circ select").forEach(e=>e.addEventListener("input", calcCirc));
+ calcCirc();
+ // Solar
+ $("s-invp").innerHTML = INV.map((x,i)=>`<option value="${i}">${esc(x[0])}</option>`).join("");
+ $("s-cabo1").innerHTML = caboForm("s1", {mat:"cu", isol:"xlpe", metodo:"D", t:30, n:1, lim:4});
+ $("s-cabo2").innerHTML = caboForm("s2", {mat:"al", isol:"xlpe", metodo:"E", t:35, n:1, lim:4});
+ sisOpts($("s-sis"), "tri220"); ligOpts($("s-lig"), "tri220", "3");
+ const so = store.get("calcps.solar", null);
+ if (so){ if (so["s-sis"]) { $("s-sis").value=so["s-sis"]; ligOpts($("s-lig"), so["s-sis"], so["s-lig"]); }
+  Object.entries(so).forEach(([id,v])=>{ const e=$(id); if(e && id!=="s-sis" && id!=="s-lig") e.value=v; }); }
+ $("s-invp").addEventListener("change", ()=>{ const x=INV[+$("s-invp").value]; if(!x[1]) return; $("s-pac").value=x[1]; $("s-iac").value=""; $("s-sis").value=x[2]; ligOpts($("s-lig"), x[2], x[3]); calcSolar(); });
+ $("s-sis").addEventListener("change", ()=>{ ligOpts($("s-lig"), $("s-sis").value, $("s-lig").value); calcSolar(); });
+ document.querySelectorAll("#t-solar input,#t-solar select").forEach(e=>e.addEventListener("input", calcSolar));
+ calcSolar();
+ const ct = store.get("calcps.conta", null); if (ct) Object.entries(ct).forEach(([id,v])=>{ const e=$(id); if(e) e.value=v; });
+ document.querySelectorAll("#t-conta > .g2 input,#t-conta > .g2 select,#t-conta details input").forEach(e=>e.addEventListener("input", calcConta));
+ $("co-classe").addEventListener("change", ()=>{ $("co-icms").value = $("co-classe").value==="res" ? 19.5 : 17; calcConta(); });
+ renderConta();
+ renderLib();
+ const aba = store.get("calcps.aba", "carga"); const b=document.querySelector(`nav button[data-t="${aba}"]`); if (b) b.click();
+}
+init();
+if ("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
