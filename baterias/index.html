@@ -163,11 +163,10 @@ svg text{font:11px system-ui,sans-serif;fill:var(--mut)}
  </div>
 
  <h2>Placa solar</h2>
- <div class="g2">
-  <div><label for="m-nome">Modelo</label><input id="m-nome"></div>
-  <div><label for="m-p">Potência (W)</label><input id="m-p" inputmode="decimal"></div>
- </div>
+ <label for="m-sel">Placa</label><select id="m-sel"></select>
+ <p class="hint" id="m-fonte"></p>
  <div class="g4">
+  <div><label for="m-p">Potência (W)</label><input id="m-p" inputmode="decimal"></div>
   <div><label for="m-voc">Voc (V)</label><input id="m-voc" inputmode="decimal"></div>
   <div><label for="m-vmp">Vmp (V)</label><input id="m-vmp" inputmode="decimal"></div>
   <div><label for="m-isc">Isc (A)</label><input id="m-isc" inputmode="decimal"></div>
@@ -175,7 +174,7 @@ svg text{font:11px system-ui,sans-serif;fill:var(--mut)}
   <div><label for="m-bv">Coef. Voc (%/°C)</label><input id="m-bv" inputmode="decimal"></div>
   <div><label for="m-gp">Coef. Pmax (%/°C)</label><input id="m-gp" inputmode="decimal"></div>
  </div>
- <p class="hint">Valor inicial: Trina NED19RC.20 620 W (datasheet 2025). Troque pelos dados da placa do kit.</p>
+ <p class="hint">Escolha a placa da lista da PHB. Se mudar algum número, ela vira "placa digitada".</p>
 
  <details><summary>Rendimentos (avançado)</summary><div class="g2">
   <div><label for="s-ec">Rendimento de carga da bateria</label><input id="s-ec" inputmode="decimal"></div>
@@ -381,7 +380,10 @@ function telaSistema() {
  const p = P.p, B = banco();
  for (const [id, k] of CAMPOS) $(id).value = vstr(p[k]);
  for (const [id, k] of MCAMPOS) $(id).value = vstr(p.mod[k]);
- $("m-nome").value = p.mod.nome || "";
+ const grp = (g, t) => `<optgroup label="${t}">` + C.MOD.filter(m => m.grupo === g).map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join("") + `</optgroup>`;
+ $("m-sel").innerHTML = grp("atual", "Linha atual no site da PHB") + grp("antiga", "Já vendidas pela PHB") + `<option value="manual">Placa digitada (outra)</option>`;
+ $("m-sel").value = C.MOD.some(m => m.id === p.mod.id) ? p.mod.id : "manual";
+ fonteMod();
  $("s-obj").value = p.objetivo; $("s-inj").checked = !!p.injeta;
  $("s-og").hidden = p.modo !== "offgrid"; $("s-gz").hidden = p.modo !== "gridzero"; $("s-rf").hidden = p.modo !== "retrofit"; $("s-hb").hidden = !["retrofit","hibrido"].includes(p.modo);
  $("s-bat").innerHTML = `<option value="auto">Automático (compatível com o inversor)</option>` + B.bat.map(b => `<option value="${b.id}">${esc(b.nome)}</option>`).join("");
@@ -390,8 +392,22 @@ function telaSistema() {
  $("s-inv").value = p.inv;
 }
 for (const [id, k] of CAMPOS) $(id).oninput = e => { P.p[k] = num(e.target.value); salvaAtual(); };
-for (const [id, k] of MCAMPOS) $(id).oninput = e => { P.p.mod[k] = num(e.target.value); salvaAtual(); };
-$("m-nome").oninput = e => { P.p.mod.nome = e.target.value; salvaAtual(); };
+for (const [id, k] of MCAMPOS) $(id).oninput = e => {
+ P.p.mod[k] = num(e.target.value);
+ if (P.p.mod.id !== "manual") { P.p.mod.id = "manual"; P.p.mod.nome = (P.p.mod.nome || "Placa") + " (alterada)"; $("m-sel").value = "manual"; }
+ if (k === "bVoc" || k === "gPmax") P.p.mod.coefOk = true;
+ salvaAtual(); fonteMod();
+};
+function fonteMod() {
+ const m = C.MOD.find(x => x.id === P.p.mod.id);
+ $("m-fonte").textContent = m ? `Fonte: ${m.fonte}.` + (m.coefOk ? "" : " Coeficientes de temperatura a conferir (usei valores conservadores).") + (m.nota ? " " + m.nota + "." : "") : "Placa digitada: confira os dados no datasheet.";
+}
+$("m-sel").onchange = e => {
+ const m = C.MOD.find(x => x.id === e.target.value);
+ if (m) P.p.mod = {id:m.id, nome:m.nome, pmax:m.pmax, voc:m.voc, vmp:m.vmp, isc:m.isc, imp:m.imp, bVoc:m.bVoc, gPmax:m.gPmax, coefOk:m.coefOk};
+ else P.p.mod = Object.assign({}, P.p.mod, {id:"manual", nome:"Placa digitada", coefOk:true});
+ salvaAtual(); telaSistema();
+};
 $("s-obj").onchange = e => { P.p.objetivo = e.target.value; salvaAtual(); };
 $("s-inj").onchange = e => { P.p.injeta = e.target.checked; salvaAtual(); };
 $("s-bat").onchange = e => { P.p.bat = e.target.value; salvaAtual(); };
