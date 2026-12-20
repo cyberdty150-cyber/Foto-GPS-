@@ -2,7 +2,7 @@
 // Tela, mapa, GPS, fotos e armazenamento no aparelho. Cálculos em geo.js.
 (function () {
   "use strict";
-  var VERSAO = "1.3 (20/12/2026)";
+  var VERSAO = "1.4 (20/12/2026)";
   var G = window.GEO;
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -179,7 +179,7 @@
   });
   $("#bDuplicar").onclick = async function () {
     var o = JSON.parse(JSON.stringify(obraEdit)), map = {};
-    o.id = uid(); o.criado = o.alterado = Date.now(); o.cliente += " (cópia)"; delete o.recebida;
+    o.id = uid(); o.criado = o.alterado = Date.now(); o.cliente += " (cópia)"; delete o.recebida; delete o.origem;
     o.pontos.forEach(function (p) { var n = uid(); map[p.id] = n; p.id = n; });
     o.pontos.forEach(function (p) { p.pai = p.pai ? map[p.pai] || null : null; });
     await DB.put("obras", o);
@@ -973,7 +973,7 @@
   }
 
   // Obra recebida por link
-  var recebida = null;
+  var recebida = null, existente = null;
   async function verificaLink() {
     var m = /^#o=([A-Za-z0-9_-]+)$/.exec(location.hash);
     if (!m) return;
@@ -981,15 +981,27 @@
     try {
       recebida = await G.decodificaLink(m[1], uid);
       var r = G.rede(recebida);
+      existente = null;
+      if (recebida.origem) existente = (await DB.all("obras")).find(function (x) { return (x.origem || x.id) === recebida.origem; }) || null;
+      $("#bRecOk").textContent = existente ? "Atualizar a obra e seguir" : "Guardar e seguir os pontos";
       $("#recInfo").innerHTML = "<b>" + esc(recebida.cliente || "Obra") + "</b><br>" + esc([recebida.local, recebida.municipio].filter(Boolean).join(" · ")) + "<br>" +
-        esc([recebida.servico, recebida.kva ? recebida.kva + " kVA" : ""].filter(Boolean).join(" ")) + "<br>" + r.n + " pontos · extensão " + metros(r.total);
+        esc([recebida.servico, recebida.kva ? recebida.kva + " kVA" : ""].filter(Boolean).join(" ")) + "<br>" + r.n + " pontos · extensão " + metros(r.total) +
+        (existente ? "<br><br><b>Esta obra já está neste celular.</b><br>" + esc(G.textoMescla(G.mesclaObra(existente, recebida).resumo)).replace(/\n/g, "<br>") : "");
       $("#dRecebida").showModal();
     } catch (e) { alert("O link da obra está incompleto ou com erro. Peça para mandarem de novo."); }
   }
   $("#bRecOk").onclick = async function () {
-    var o = Object.assign({ id: uid(), criado: Date.now(), alterado: Date.now(), recebida: true }, recebida);
+    var o, msg = "";
+    if (existente) {
+      var atual = await DB.get("obras", existente.id) || existente;
+      var m = G.mesclaObra(atual, recebida);
+      o = m.obra; o.alterado = Date.now(); msg = G.textoMescla(m.resumo);
+    } else o = Object.assign({ id: uid(), criado: Date.now(), alterado: Date.now(), recebida: true }, recebida);
     await DB.put("obras", o); $("#dRecebida").close();
     alvoId = null; await abrirObra(o, "vSeguir");
+    var pend = o.pontos.find(function (p) { return !p.feito; });
+    if (pend) { alvoId = pend.id; renderSeguir(); }
+    if (msg) alert("Obra atualizada.\n\n" + msg);
   };
 
   // ---------------- Configurações ----------------

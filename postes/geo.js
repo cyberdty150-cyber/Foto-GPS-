@@ -328,6 +328,7 @@
   var CAMPOS_OBRA = ["cliente", "local", "municipio", "servico", "kva", "rede", "tensao", "cabo", "obs"];
   function compacta(obra) {
     var o = { v: 1 };
+    if (obra.origem || obra.id) o.id = String(obra.origem || obra.id);
     CAMPOS_OBRA.forEach(function (k) { if (obra[k]) o[k] = obra[k]; });
     var idx = {}; (obra.pontos || []).forEach(function (p, k) { idx[p.id] = k; });
     o.p = (obra.pontos || []).map(function (p) {
@@ -343,6 +344,7 @@
   function expande(o, novoId) {
     if (!o || o.v !== 1 || !Array.isArray(o.p)) throw new Error("Link inválido");
     var obra = {}; CAMPOS_OBRA.forEach(function (k) { if (o[k]) obra[k] = String(o[k]); });
+    if (o.id && /^[\w-]{4,64}$/.test(String(o.id))) obra.origem = String(o.id);
     var ids = o.p.map(function () { return novoId(); });
     obra.pontos = o.p.map(function (q, k) {
       var b = q[10] || 0;
@@ -430,7 +432,49 @@
     return L.join("\n");
   }
 
+  // Junta a obra recebida com a mesma obra que já está no celular (mesma origem).
+  // Pontos casam pelo número (P1, P2...). A marcação da equipe nunca anda para trás.
+  var RANK = { piquetado: 1, instalado: 2 };
+  function mesclaObra(local, rec) {
+    var out = JSON.parse(JSON.stringify(local)), res = { novos: [], movidos: [], removidos: [], alterados: [], mantidas: 0 };
+    CAMPOS_OBRA.forEach(function (k) { out[k] = rec[k] || ""; });
+    var locN = {}; (local.pontos || []).forEach(function (p) { locN[p.n] = p; });
+    var mapaId = {}, recN = {};
+    var pts = rec.pontos.map(function (r) {
+      recN[r.n] = 1;
+      var l = locN[r.n], p;
+      if (l) {
+        p = JSON.parse(JSON.stringify(l));
+        var d = dist(l, r);
+        if (d > 0.5) res.movidos.push({ n: r.n, d: d });
+        if (descr(l) !== descr(r) || (l.obs || "") !== (r.obs || "") || (l.cabo || "") !== (r.cabo || "")) res.alterados.push(r.n);
+        ["lat", "lon", "acc", "alt", "tipo", "poste", "estrutura", "cabo", "obs", "equip"].forEach(function (k) { p[k] = r[k]; });
+        var rl = RANK[l.feito] || 0, rr = RANK[r.feito] || 0;
+        if (rl >= rr) { if (rl) res.mantidas++; }
+        else { p.feito = r.feito; p.feitoT = r.feitoT || p.feitoT || null; }
+      } else { p = JSON.parse(JSON.stringify(r)); res.novos.push(r.n); }
+      mapaId[r.id] = p.id;
+      p._pai = r.pai;
+      return p;
+    });
+    pts.forEach(function (p) { p.pai = p._pai ? (mapaId[p._pai] || null) : null; delete p._pai; });
+    (local.pontos || []).forEach(function (l) { if (!recN[l.n]) res.removidos.push(l.n); });
+    out.pontos = pts;
+    return { obra: out, resumo: res };
+  }
+  function textoMescla(r) {
+    var L = [];
+    if (r.novos.length) L.push(r.novos.length + " ponto(s) novo(s): " + r.novos.map(function (n) { return "P" + n; }).join(", "));
+    if (r.movidos.length) L.push(r.movidos.length + " ponto(s) mudaram de lugar: " + r.movidos.map(function (x) { return "P" + x.n + " (" + (x.d < 10 ? x.d.toFixed(1).replace(".", ",") : Math.round(x.d)) + " m)"; }).join(", "));
+    if (r.alterados.length) L.push("Descrição alterada: " + r.alterados.map(function (n) { return "P" + n; }).join(", "));
+    if (r.removidos.length) L.push(r.removidos.length + " ponto(s) tirados: " + r.removidos.map(function (n) { return "P" + n; }).join(", "));
+    if (!L.length) L.push("Nada mudou nos pontos.");
+    if (r.mantidas) L.push("Marcações da equipe mantidas: " + r.mantidas + ".");
+    return L.join("\n");
+  }
+
   var api = {
+    mesclaObra: mesclaObra, textoMescla: textoMescla,
     situacao: situacao,
     crc32: crc32, zip: zip,
     inverse: inverse, dist: dist, azimuth: azimuth, haversine: haversine, rumo: rumo,
