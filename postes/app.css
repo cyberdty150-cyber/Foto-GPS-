@@ -1,4 +1,5 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e9f3ee);--mut:light-dark(#4a5560,#9fb3a8);--acc:#00a862;--acc2:#00824c;--mist:light-dark(#eafaf2,#0e2419);--line:light-dark(#d5e2da,#1f3a2b);--field:light-dark(#fff,#0b1d14);--warn:#c25e00;--bad:#c62828;--navh:62px;--toph:58px}
+[hidden]{display:none !important}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
