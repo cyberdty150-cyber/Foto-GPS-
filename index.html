@@ -27,7 +27,7 @@ button,.btn{font:inherit;font-weight:600;min-height:48px;padding:10px 16px;borde
 button.main{background:var(--acc);color:#fff;font-size:18px;min-height:60px}
 button:disabled{opacity:.45}
 .cam{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.cam .main:first-child{grid-column:1/-1}
+.cam .main{grid-column:1/-1}
 input[type=file]{display:none}
 .loc{background:var(--mist);border-radius:14px;padding:12px 14px;font-variant-numeric:tabular-nums}
 .loc b{display:block;font-size:15px}
@@ -37,6 +37,14 @@ input[type=file]{display:none}
 #prev{width:100%;height:auto;border-radius:10px;display:block;margin-top:10px;background:#000}
 .hint{font-size:14px;color:var(--mut)}
 details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+#rec{position:fixed;inset:0;background:#000;z-index:8;display:flex;flex-direction:column}
+#rec[hidden]{display:none}
+#reccv{flex:1;width:100%;min-height:0;object-fit:contain;background:#000}
+#recbar{display:flex;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#0b0b10;align-items:center;flex-wrap:wrap}
+#recbar button{flex:1 1 120px;color:#fff}
+#recst{color:#fff;font-size:15px;flex:1 1 100%;font-variant-numeric:tabular-nums}
+#recgo.on{background:#d22;border-color:#d22}
+.ver{font-size:13px;color:var(--mut);margin-top:16px}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;max-width:92vw;display:none;z-index:9}
 .pulse{animation:p 1.2s infinite}@keyframes p{50%{opacity:.4}}
 @media(prefers-reduced-motion:reduce){.pulse{animation:none}}
@@ -78,7 +86,8 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <h2>Câmera</h2>
 <div class="cam">
 <button class="main" id="bfoto" type="button">Tirar foto</button>
-<button id="bvid" type="button">Filmar</button>
+<button class="main" id="brec" type="button">Gravar vídeo com carimbo</button>
+<button id="bvid" type="button">Filmar sem carimbo (câmera do celular)</button>
 <button id="bgal" type="button">Escolher da galeria</button>
 </div>
 <input type="file" id="ffoto" accept="image/*" capture="environment">
@@ -94,7 +103,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <div class="row" id="saverow">
 <button class="main" id="sjpg" type="button">Salvar com carimbo</button>
 <button id="spng" type="button">Salvar em PNG</button>
-<button id="sorig" type="button">Salvar original</button>
+<button id="sorig" type="button">Salvar original (sem carimbo)</button>
 <button id="stxt" type="button">Salvar ficha (.txt)</button>
 <button id="sshare" type="button" hidden>Compartilhar</button>
 </div>
@@ -104,12 +113,24 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <section>
 <h2>Como funciona</h2>
 <p class="hint">A foto é tirada pelo próprio app da câmera, na resolução que ela estiver configurada. O carimbo é desenhado no tamanho original da foto, sem reduzir. "Salvar com carimbo" grava em JPEG de altíssima qualidade; "Salvar em PNG" não perde nada, mas o arquivo fica bem maior. "Salvar original" guarda a foto ou o vídeo exatamente como a câmera fez.</p>
-<p class="hint">Vídeo: o navegador não consegue gravar o carimbo dentro do vídeo sem recomprimir e perder qualidade. Por isso o vídeo é salvo intacto, junto com uma imagem de capa carimbada e uma ficha com os mesmos dados.</p>
+<p class="hint">Vídeo com carimbo: "Gravar vídeo com carimbo" filma aqui mesmo na página e grava o carimbo em cada quadro, com data, hora e GPS atualizando durante a gravação. A qualidade é boa (Full HD ou 4K), mas um pouco menor que a do app da câmera, porque o navegador regrava o vídeo.</p>
+<p class="hint">"Filmar sem carimbo" usa o app da câmera do celular: o vídeo fica com a qualidade máxima, sem carimbo dentro, e vem junto uma capa carimbada e uma ficha com os mesmos dados.</p>
+<p class="hint">Os arquivos com carimbo terminam em "_carimbo". Eles vão para a pasta Downloads (Galeria &gt; Álbuns &gt; Download). A cópia que o app da câmera guarda sozinho no álbum Câmera não tem carimbo.</p>
 <p class="hint">Sem internet: GPS, carimbo, UTM e o município mais próximo funcionam no celular, desde que a página tenha sido aberta uma vez pelo endereço https e instalada (menu ⋮ do Chrome &gt; Adicionar à tela inicial). O endereço da rua não é buscado; use o campo de referência.</p>
 <p class="hint">Ao tocar em Tirar foto ou Filmar, o GPS começa a procurar sozinho, quando o navegador permite.</p>
 <p class="hint">Coordenadas em WGS84, na prática iguais ao SIRGAS 2000.</p>
+<p class="ver">Versão 1.1 · 31/12/2026</p>
 </section>
 </main>
+<div id="rec" hidden>
+<canvas id="reccv" aria-label="Câmera com carimbo"></canvas>
+<div id="recbar">
+<div id="recst">Abrindo a câmera…</div>
+<button id="recgo" class="main" type="button" disabled>Gravar</button>
+<button id="recq" type="button">1080p</button>
+<button id="recx" type="button">Fechar</button>
+</div>
+</div>
 <div id="toast" role="status"></div>
 
 <script>// Funções puras: UTM, GMS, leitura de coordenadas, EXIF, município mais próximo
@@ -445,7 +466,8 @@ function drawStamp(ctx, w, h, lines) {
   ctx.lineTo(x + boxW, y + boxH - r); ctx.quadraticCurveTo(x + boxW, y + boxH, x + boxW - r, y + boxH);
   ctx.lineTo(x + r, y + boxH); ctx.quadraticCurveTo(x, y + boxH, x, y + boxH - r);
   ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.fill();
-  ctx.fillStyle = "#00a862"; ctx.fillRect(x, y + r, Math.max(3, fs * 0.18), boxH - 2 * r);
+  const barW = Math.max(4, Math.round(fs * 0.2));
+  ctx.fillStyle = "#00a862"; ctx.fillRect(x, y + r, barW, boxH - 2 * r);
   rows.forEach((row, i) => {
     let tx = x + padd; const ty = y + padd + i * lh;
     ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = fs * 0.15;
@@ -453,13 +475,19 @@ function drawStamp(ctx, w, h, lines) {
     ctx.font = (row.bold ? "700 " : "500 ") + fs + "px system-ui, Roboto, sans-serif"; ctx.fillStyle = "#ffffff"; ctx.fillText(row.text, tx, ty);
     ctx.shadowBlur = 0;
   });
+  const pts = [[x + barW / 2, y + boxH / 2], [x + barW + padd * 0.4, y + padd * 0.35], [x + boxW - padd * 0.4, y + boxH - padd * 0.35]].map(q => [Math.round(q[0]), Math.round(q[1])]);
+  return { mx: pts[0][0], my: pts[0][1], pts: pts };
 }
+// a faixa verde do carimbo é exatamente rgb(0,168,98)
+const isGreen = d => d[3] === 255 && Math.abs(d[0]) <= 8 && Math.abs(d[1] - 168) <= 8 && Math.abs(d[2] - 98) <= 8;
+const near = (a, b) => Math.abs(a[0] - b[0]) <= 24 && Math.abs(a[1] - b[1]) <= 24 && Math.abs(a[2] - b[2]) <= 24;
 
 function refreshItem() {
+  if (!item || item.kind === "gravado") return;
   try {
     const sd = stampData(item.file, item.meta, item.extra);
     if (item.src) render(item.src, item.w, item.h, sd.lines);
-    else { const cv = $("prev"), c = cv.getContext("2d"); c.fillStyle = "#14261c"; c.fillRect(0, 0, cv.width, cv.height); drawStamp(c, cv.width, cv.height, sd.lines); }
+    else { const cv = $("prev"), c = cv.getContext("2d"); c.fillStyle = "#14261c"; c.fillRect(0, 0, cv.width, cv.height); lastMark = drawStamp(c, cv.width, cv.height, sd.lines); }
     item.data = sd;
     $("resinfo").textContent = (item.kind === "foto" ? item.w + " × " + item.h + " px, tamanho original mantido. " : "O vídeo fica intacto. ") + (sd.p ? "Carimbo atualizado com " + sd.p.src.toLowerCase() + "." : "");
   } catch (e) {}
@@ -474,14 +502,35 @@ async function loadBitmap(file) {
   }
 }
 
-function render(base, w, h, lines) {
+let lastMark = null, lastScale = 1;
+function renderAt(base, w, h, lines) {
   const cv = $("prev");
   cv.width = w; cv.height = h;
   const ctx = cv.getContext("2d");
-  if (!ctx) throw new Error("canvas");
+  if (!ctx) return false;
   ctx.drawImage(base, 0, 0, w, h);
-  drawStamp(ctx, w, h, lines);
-  return cv;
+  const m = drawStamp(ctx, w, h, lines);
+  try {
+    const okMark = isGreen(ctx.getImageData(m.mx, m.my, 1, 1).data);
+    m.ref = m.pts.map(q => Array.from(ctx.getImageData(q[0], q[1], 1, 1).data));
+    const okPhoto = ctx.getImageData(Math.floor(w / 2), Math.floor(h / 3), 1, 1).data[3] > 0;
+    if (!okMark || !okPhoto) return false;
+  } catch (e) { return false; }
+  lastMark = m;
+  return true;
+}
+// Desenha no tamanho original; se o celular não aguentar, tenta tamanhos menores
+function render(base, w, h, lines) {
+  const tries = [1];
+  const mp = w * h / 1e6;
+  if (mp > 24) tries.push(Math.sqrt(24 / mp));
+  if (mp > 12) tries.push(Math.sqrt(12 / mp));
+  tries.push(Math.min(1, Math.sqrt(8 / mp)));
+  for (const k of tries) {
+    const ww = Math.round(w * k), hh = Math.round(h * k);
+    if (renderAt(base, ww, hh, lines)) { lastScale = k; return $("prev"); }
+  }
+  throw new Error("canvas");
 }
 
 function baseName(when) {
@@ -501,11 +550,12 @@ async function handlePhoto(file) {
   const w = bmp.width, h = bmp.height;
   const sd = stampData(file, meta);
   try { render(bmp, w, h, sd.lines); }
-  catch (e) { $("camst").textContent = "A foto é grande demais para este navegador desenhar o carimbo (" + w + "×" + h + "). Use a resolução de 12 MP na câmera. O original ainda pode ser salvo."; }
+  catch (e) { $("camst").textContent = "Este celular não conseguiu desenhar o carimbo nesta foto (" + w + "×" + h + "). Use a resolução de 12 MP na câmera e tente de novo."; return; }
   item = { file: file, kind: "foto", base: baseName(sd.when), data: sd, src: bmp, w: w, h: h, meta: meta, extra: null };
   $("restit").textContent = "Foto com carimbo";
-  $("sjpg").textContent = "Salvar com carimbo"; $("spng").hidden = false;
-  $("resinfo").textContent = w + " × " + h + " px (" + (w * h / 1e6).toFixed(1) + " MP), tamanho original mantido. " +
+  $("sjpg").textContent = "Salvar com carimbo"; $("spng").hidden = false; $("sorig").hidden = false;
+  const cvp = $("prev");
+  $("resinfo").textContent = (lastScale < 1 ? "A foto de " + w + " × " + h + " px era grande demais para o navegador; o carimbo foi feito em " + cvp.width + " × " + cvp.height + " px. Para manter o tamanho original, use 12 MP na câmera. " : w + " × " + h + " px (" + (w * h / 1e6).toFixed(1) + " MP), tamanho original mantido. ") +
     (meta.lat != null ? "Coordenadas tiradas da própria foto." : sd.p ? "Coordenadas: " + sd.p.src.toLowerCase() + "." : "Sem coordenadas: ligue a localização na câmera, pegue o GPS ou digite.");
   $("res").hidden = false; $("camst").textContent = "";
   $("res").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -533,14 +583,130 @@ async function handleVideo(file) {
   const extra = [["Vídeo", (dur != null ? Math.floor(dur / 60) + ":" + pad(dur % 60) + " min · " : "") + (vid.videoWidth ? vid.videoWidth + "×" + vid.videoHeight + " · " : "") + fmtNum(file.size / 1048576, 1) + " MB"]];
   const sd = stampData(file, meta, extra);
   if (ok && vid.videoWidth) { try { render(vid, vid.videoWidth, vid.videoHeight, sd.lines); } catch (e) { ok = false; } }
-  if (!ok || !vid.videoWidth) { const cv = $("prev"); cv.width = 1920; cv.height = 1080; const c = cv.getContext("2d"); c.fillStyle = "#14261c"; c.fillRect(0, 0, 1920, 1080); drawStamp(c, 1920, 1080, sd.lines); }
+  if (!ok || !vid.videoWidth) { const cv = $("prev"); cv.width = 1920; cv.height = 1080; const c = cv.getContext("2d"); c.fillStyle = "#14261c"; c.fillRect(0, 0, 1920, 1080); lastMark = drawStamp(c, 1920, 1080, sd.lines); }
   item = { file: file, kind: "video", base: baseName(sd.when), data: sd, meta: meta, url: url, src: ok && vid.videoWidth ? vid : null, w: vid.videoWidth || 1920, h: vid.videoHeight || 1080, extra: extra };
   $("restit").textContent = "Vídeo: capa com carimbo";
-  $("sjpg").textContent = "Salvar capa com carimbo"; $("spng").hidden = true;
+  $("sjpg").textContent = "Salvar capa com carimbo"; $("spng").hidden = true; $("sorig").hidden = false;
   $("resinfo").textContent = "O vídeo fica intacto. Salve o original e a capa ou a ficha com os dados." + (meta.lat != null ? " Coordenadas tiradas do próprio vídeo." : "");
   $("res").hidden = false; $("camst").textContent = "";
   $("res").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
+
+
+// ---------- gravar vídeo com carimbo ----------
+const REC = { stream: null, vid: null, mr: null, chunks: [], raf: 0, t0: 0, q: "1080", stampCv: null, stampAt: 0, w: 0, h: 0, mime: "" };
+function pickMime() {
+  const opts = ["video/mp4;codecs=avc1.640033,mp4a.40.2", "video/mp4;codecs=avc1.4d0033,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4",
+    "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+  if (!window.MediaRecorder) return null;
+  for (const m of opts) { try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) {} }
+  return "";
+}
+function recMsg(t) { $("recst").textContent = t; }
+function stopStream() {
+  cancelAnimationFrame(REC.raf);
+  if (REC.stream) REC.stream.getTracks().forEach(t => t.stop());
+  REC.stream = null;
+  if (REC.vid) { REC.vid.srcObject = null; REC.vid = null; }
+}
+async function openRec() {
+  if (!gpsAllowed() || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast(inFrame ? "Dentro do Claude a câmera da página fica bloqueada. Abra a versão instalada no celular." : "Este navegador não deixa a página usar a câmera.", 8000); return;
+  }
+  if (pickMime() === null) { toast("Este navegador não grava vídeo. Use Filmar sem carimbo.", 7000); return; }
+  if (!gpsFresh() && watch == null) startGps(true);
+  $("rec").hidden = false; $("recgo").disabled = true; $("recgo").textContent = "Gravar"; $("recgo").classList.remove("on");
+  $("recq").textContent = REC.q === "2160" ? "4K" : "1080p"; $("recq").disabled = false;
+  recMsg("Abrindo a câmera…");
+  await startStream();
+}
+async function startStream() {
+  stopStream();
+  const big = REC.q === "2160";
+  const vc = { facingMode: { ideal: "environment" }, width: { ideal: big ? 3840 : 1920 }, height: { ideal: big ? 2160 : 1080 }, frameRate: { ideal: 30 } };
+  let st;
+  try { st = await navigator.mediaDevices.getUserMedia({ video: vc, audio: { echoCancellation: false, noiseSuppression: false } }); }
+  catch (e) {
+    try { st = await navigator.mediaDevices.getUserMedia({ video: vc, audio: false }); toast("Sem permissão do microfone: o vídeo sai sem som.", 6000); }
+    catch (e2) { recMsg("A câmera foi negada. No Chrome: cadeado ao lado do endereço > Permissões > Câmera."); return; }
+  }
+  REC.stream = st;
+  const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = st; REC.vid = v;
+  try { await v.play(); } catch (e) {}
+  await new Promise(r => { if (v.videoWidth) r(); else v.onloadedmetadata = () => r(); setTimeout(r, 4000); });
+  REC.w = v.videoWidth || 1920; REC.h = v.videoHeight || 1080;
+  const cv = $("reccv"); cv.width = REC.w; cv.height = REC.h;
+  REC.stampCv = document.createElement("canvas"); REC.stampCv.width = REC.w; REC.stampCv.height = REC.h; REC.stampAt = 0;
+  recMsg("Câmera pronta: " + REC.w + " × " + REC.h + ". Toque em Gravar.");
+  $("recgo").disabled = false;
+  drawLoop();
+}
+function recLines() {
+  const fake = { lastModified: Date.now() };
+  const ex = REC.mr ? [["Gravando", fmtClock((Date.now() - REC.t0) / 1000)]] : null;
+  return stampData(fake, {}, ex).lines;
+}
+function fmtClock(sec) { sec = Math.floor(sec); return Math.floor(sec / 60) + ":" + pad(sec % 60); }
+function drawLoop() {
+  const cv = $("reccv"), ctx = cv.getContext("2d"), v = REC.vid;
+  if (!v || !REC.stream) return;
+  if (v.videoWidth && (v.videoWidth !== REC.w || v.videoHeight !== REC.h) && !REC.mr) {
+    REC.w = v.videoWidth; REC.h = v.videoHeight; cv.width = REC.w; cv.height = REC.h;
+    REC.stampCv.width = REC.w; REC.stampCv.height = REC.h; REC.stampAt = 0;
+  }
+  const now = Date.now();
+  if (now - REC.stampAt > 500) {
+    const sc = REC.stampCv.getContext("2d"); sc.clearRect(0, 0, REC.w, REC.h);
+    drawStamp(sc, REC.w, REC.h, recLines()); REC.stampAt = now;
+  }
+  ctx.drawImage(v, 0, 0, REC.w, REC.h);
+  ctx.drawImage(REC.stampCv, 0, 0);
+  if (REC.mr) recMsg("● Gravando " + fmtClock((now - REC.t0) / 1000) + " · " + REC.w + " × " + REC.h);
+  REC.raf = requestAnimationFrame(drawLoop);
+}
+function startRec() {
+  const cv = $("reccv");
+  const out = cv.captureStream(30);
+  REC.stream.getAudioTracks().forEach(t => out.addTrack(t));
+  REC.mime = pickMime() || "";
+  const px = REC.w * REC.h;
+  const bps = px > 4e6 ? 40e6 : px > 1.5e6 ? 16e6 : 8e6;
+  try { REC.mr = new MediaRecorder(out, REC.mime ? { mimeType: REC.mime, videoBitsPerSecond: bps, audioBitsPerSecond: 192000 } : { videoBitsPerSecond: bps }); }
+  catch (e) { try { REC.mr = new MediaRecorder(out); } catch (e2) { toast("Não consegui iniciar a gravação neste celular.", 7000); return; } }
+  REC.chunks = [];
+  REC.mr.ondataavailable = e => { if (e.data && e.data.size) REC.chunks.push(e.data); };
+  REC.mr.onstop = finishRec;
+  REC.t0 = Date.now(); REC.stampAt = 0;
+  REC.mr.start(1000);
+  $("recgo").textContent = "Parar"; $("recgo").classList.add("on"); $("recq").disabled = true; $("recx").disabled = true;
+}
+function finishRec() {
+  const type = (REC.mr && REC.mr.mimeType) || REC.mime || "video/webm";
+  const ext = /mp4/.test(type) ? "mp4" : "webm";
+  const blob = new Blob(REC.chunks, { type: type.split(";")[0] });
+  const dur = (Date.now() - REC.t0) / 1000;
+  REC.mr = null; REC.chunks = [];
+  // capa = último quadro com carimbo
+  const cv = $("reccv"), pv = $("prev");
+  pv.width = cv.width; pv.height = cv.height; pv.getContext("2d").drawImage(cv, 0, 0);
+  lastMark = null;
+  stopStream();
+  $("rec").hidden = true; $("recx").disabled = false; $("recq").disabled = false;
+  const when = new Date(REC.t0);
+  const sd = stampData({ lastModified: REC.t0 }, {}, [["Vídeo", fmtClock(dur) + " min · " + REC.w + "×" + REC.h + " · " + fmtNum(blob.size / 1048576, 1) + " MB"]]);
+  const f = new File([blob], baseName(when) + "_video_carimbo." + ext, { type: blob.type });
+  item = { file: f, kind: "gravado", base: baseName(when), data: sd, meta: {}, src: null, w: pv.width, h: pv.height, extra: null, ext: ext };
+  $("restit").textContent = "Vídeo gravado com carimbo";
+  $("sjpg").textContent = "Salvar vídeo com carimbo"; $("spng").hidden = true; $("sorig").hidden = true;
+  $("resinfo").textContent = "Vídeo de " + fmtClock(dur) + " min, " + REC.w + " × " + REC.h + ", " + fmtNum(blob.size / 1048576, 1) + " MB (" + ext.toUpperCase() + "), com o carimbo em todos os quadros. A imagem acima é o último quadro.";
+  $("res").hidden = false;
+  $("res").scrollIntoView({ behavior: "auto" });
+}
+$("brec").addEventListener("click", openRec);
+$("recgo").addEventListener("click", () => { if (REC.mr) { try { REC.mr.stop(); } catch (e) {} } else startRec(); });
+$("recq").addEventListener("click", async () => { if (REC.mr) return; REC.q = REC.q === "2160" ? "1080" : "2160"; $("recq").textContent = REC.q === "2160" ? "4K" : "1080p"; recMsg("Trocando a resolução…"); $("recgo").disabled = true; await startStream(); });
+$("recx").addEventListener("click", () => { if (REC.mr) return; stopStream(); $("rec").hidden = true; });
+document.addEventListener("visibilitychange", () => { if (document.hidden && REC.mr) { try { REC.mr.stop(); } catch (e) {} toast("A gravação parou porque a tela saiu da página.", 7000); } });
 
 // ---------- salvar ----------
 let dl = null;
@@ -561,16 +727,38 @@ async function save(blob, name) {
   toast("Salvo em Downloads: " + name, 5000);
 }
 const toBlob = (cv, type, q) => new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("blob")), type, q));
+// Abre o arquivo gerado e confere se o carimbo está nele antes de salvar
+async function stampedBlob(type, q) {
+  const cv = $("prev");
+  const b = await toBlob(cv, type, q);
+  if (!lastMark) return b;
+  try {
+    const bm = await createImageBitmap(b);
+    const t = document.createElement("canvas"); t.width = 1; t.height = 1;
+    const c = t.getContext("2d", { willReadFrequently: true });
+    let ok = bm.width === cv.width && bm.height === cv.height;
+    if (ok && lastMark.ref) lastMark.pts.forEach((q, i) => {
+      c.clearRect(0, 0, 1, 1); c.drawImage(bm, q[0], q[1], 1, 1, 0, 0, 1, 1);
+      if (!near(c.getImageData(0, 0, 1, 1).data, lastMark.ref[i])) ok = false;
+    });
+    bm.close && bm.close();
+    if (!ok) throw new Error("semcarimbo");
+  } catch (e) {
+    if (e && e.message === "semcarimbo") throw e;
+  }
+  return b;
+}
 
 $("sjpg").addEventListener("click", async () => {
   if (!item) return;
-  try { const b = await toBlob($("prev"), "image/jpeg", 0.95); await save(b, item.base + (item.kind === "video" ? "_capa" : "") + ".jpg"); }
-  catch (e) { toast("Não consegui gerar a imagem. Salve o original.", 6000); }
+  if (item.kind === "gravado") { await save(item.file, item.file.name); return; }
+  try { const b = await stampedBlob("image/jpeg", 0.95); await save(b, item.base + (item.kind === "video" ? "_capa" : "") + "_carimbo.jpg"); }
+  catch (e) { toast(e && e.message === "semcarimbo" ? "O arquivo saiu sem o carimbo neste celular. Tente Salvar em PNG ou use 12 MP na câmera." : "Não consegui gerar a imagem com carimbo. Tente Salvar em PNG.", 8000); }
 });
 $("spng").addEventListener("click", async () => {
   if (!item) return;
   toast("Gerando PNG, pode levar alguns segundos…", 8000);
-  try { const b = await toBlob($("prev"), "image/png"); await save(b, item.base + ".png"); }
+  try { const b = await stampedBlob("image/png"); await save(b, item.base + "_carimbo.png"); }
   catch (e) { toast("Não consegui gerar o PNG.", 6000); }
 });
 $("sorig").addEventListener("click", async () => {
@@ -592,8 +780,9 @@ $("sshare").addEventListener("click", async () => {
   if (!item) return;
   try {
     const files = [];
-    if (item.kind === "foto") files.push(new File([await toBlob($("prev"), "image/jpeg", 0.95)], item.base + ".jpg", { type: "image/jpeg" }));
-    else { files.push(new File([await toBlob($("prev"), "image/jpeg", 0.95)], item.base + "_capa.jpg", { type: "image/jpeg" })); files.push(item.file); }
+    if (item.kind === "foto") files.push(new File([await stampedBlob("image/jpeg", 0.95)], item.base + "_carimbo.jpg", { type: "image/jpeg" }));
+    else if (item.kind === "gravado") files.push(item.file);
+    else { files.push(new File([await stampedBlob("image/jpeg", 0.95)], item.base + "_capa_carimbo.jpg", { type: "image/jpeg" })); files.push(item.file); }
     if (!navigator.canShare({ files })) throw new Error("x");
     await navigator.share({ files, title: item.base });
   } catch (e) { if (!e || e.name !== "AbortError") toast("Não deu para compartilhar daqui. Use Salvar.", 6000); }
