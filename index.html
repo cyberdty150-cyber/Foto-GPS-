@@ -28,6 +28,8 @@ button.main{background:var(--acc);color:#fff;font-size:18px;min-height:60px}
 button:disabled{opacity:.45}
 .cam{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .cam .main{grid-column:1/-1}
+#prog{width:100%;height:14px;margin-top:10px;accent-color:#00a862}
+.warn{color:light-dark(#9a5b00,#ffb44d);font-weight:600}
 input[type=file]{display:none}
 .loc{background:var(--mist);border-radius:14px;padding:12px 14px;font-variant-numeric:tabular-nums}
 .loc b{display:block;font-size:15px}
@@ -86,13 +88,13 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <h2>Câmera</h2>
 <div class="cam">
 <button class="main" id="bfoto" type="button">Tirar foto</button>
-<button class="main" id="brec" type="button">Gravar vídeo com carimbo</button>
-<button id="bvid" type="button">Filmar sem carimbo (câmera do celular)</button>
-<button id="bgal" type="button">Escolher da galeria</button>
+<button id="brec" type="button">Gravar vídeo aqui na página</button>
+<button id="bvid" type="button">Filmar com a câmera do celular</button>
+<button id="bgal" type="button">Escolher foto ou vídeo da galeria</button>
 </div>
 <input type="file" id="ffoto" accept="image/*" capture="environment">
 <input type="file" id="fvid" accept="video/*" capture="environment">
-<input type="file" id="fgal" accept="image/*,video/*">
+<input type="file" id="fgal" accept="image/*,video/*,.heic,.heif,.hif,.avif,.webp,.mkv,.mov,.3gp,.webm,.m4v">
 <p class="st" id="camst"></p>
 </section>
 
@@ -100,7 +102,10 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <h2 id="restit">Foto com carimbo</h2>
 <canvas id="prev" aria-label="Prévia com carimbo"></canvas>
 <p class="st" id="resinfo"></p>
+<progress id="prog" max="1" value="0" hidden></progress>
+<p class="st" id="qinfo"></p>
 <div class="row" id="saverow">
+<button class="main" id="sdown" type="button" hidden>Fazer em tamanho menor (perde resolução)</button>
 <button class="main" id="sjpg" type="button">Salvar com carimbo</button>
 <button id="spng" type="button">Salvar em PNG</button>
 <button id="sorig" type="button">Salvar original (sem carimbo)</button>
@@ -113,13 +118,14 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <section>
 <h2>Como funciona</h2>
 <p class="hint">A foto é tirada pelo próprio app da câmera, na resolução que ela estiver configurada. O carimbo é desenhado no tamanho original da foto, sem reduzir. "Salvar com carimbo" grava em JPEG de altíssima qualidade; "Salvar em PNG" não perde nada, mas o arquivo fica bem maior. "Salvar original" guarda a foto ou o vídeo exatamente como a câmera fez.</p>
-<p class="hint">Vídeo com carimbo: "Gravar vídeo com carimbo" filma aqui mesmo na página e grava o carimbo em cada quadro, com data, hora e GPS atualizando durante a gravação. A qualidade é boa (Full HD ou 4K), mas um pouco menor que a do app da câmera, porque o navegador regrava o vídeo.</p>
-<p class="hint">"Filmar sem carimbo" usa o app da câmera do celular: o vídeo fica com a qualidade máxima, sem carimbo dentro, e vem junto uma capa carimbada e uma ficha com os mesmos dados.</p>
+<p class="hint">Vídeo com a melhor qualidade: "Filmar com a câmera do celular" ou "Escolher da galeria". A página faz uma cópia com o carimbo em cada quadro, com a mesma resolução, os mesmos quadros por segundo e o mesmo som do original (o som é copiado sem mexer). A imagem é regravada com taxa de bits mais alta que a original para não perder definição, por isso o arquivo carimbado costuma ficar maior. O original continua intacto na galeria.</p>
+<p class="hint">"Gravar vídeo aqui na página" filma pelo navegador, com data, hora e GPS mudando durante a gravação. O navegador não usa todos os recursos da câmera (estabilização, HDR), então a qualidade fica um pouco abaixo da câmera do celular.</p>
+<p class="hint">Formatos: fotos JPEG, HEIF/HEIC (alta eficiência da Samsung), PNG, WebP, AVIF e GIF; vídeos MP4 e MOV (H.264 ou HEVC), 3GP, WebM e MKV. Fotos RAW/DNG e TIFF não abrem no navegador: a página avisa e não salva nada. HEIC sai em JPEG com qualidade máxima, mantendo a resolução e os dados da foto (data, GPS, câmera).</p>
 <p class="hint">Os arquivos com carimbo terminam em "_carimbo". Eles vão para a pasta Downloads (Galeria &gt; Álbuns &gt; Download). A cópia que o app da câmera guarda sozinho no álbum Câmera não tem carimbo.</p>
 <p class="hint">Sem internet: GPS, carimbo, UTM e o município mais próximo funcionam no celular, desde que a página tenha sido aberta uma vez pelo endereço https e instalada (menu ⋮ do Chrome &gt; Adicionar à tela inicial). O endereço da rua não é buscado; use o campo de referência.</p>
 <p class="hint">Ao tocar em Tirar foto ou Filmar, o GPS começa a procurar sozinho, quando o navegador permite.</p>
 <p class="hint">Coordenadas em WGS84, na prática iguais ao SIRGAS 2000.</p>
-<p class="ver">Versão 1.1 · 31/12/2026</p>
+<p class="ver">Versão 1.2 · 31/12/2026</p>
 </section>
 </main>
 <div id="rec" hidden>
@@ -265,6 +271,79 @@ var CORE = (function () {
     return null;
   }
 
+  // Data de criação gravada no vídeo (caixa mvhd, segundos desde 1904 em UTC)
+  function findMvhd(u8) {
+    for (var i = 4; i + 24 < u8.length; i++) {
+      if (u8[i] === 0x6D && u8[i + 1] === 0x76 && u8[i + 2] === 0x68 && u8[i + 3] === 0x64) {
+        var v = new DataView(u8.buffer, u8.byteOffset + i + 4), ver = v.getUint8(0), sec;
+        if (ver === 1) sec = v.getUint32(4) * 4294967296 + v.getUint32(8); else sec = v.getUint32(4);
+        var d = new Date((sec - 2082844800) * 1000);
+        if (d.getFullYear() >= 2005 && d.getFullYear() <= 2100) return d;
+        return null;
+      }
+    }
+    return null;
+  }
+  // Primeiros bytes: descobre o tipo real do arquivo
+  function sniff(u8) {
+    var s = ""; for (var i = 0; i < Math.min(u8.length, 16); i++) s += String.fromCharCode(u8[i]);
+    if (u8[0] === 0xFF && u8[1] === 0xD8) return "jpeg";
+    if (s.slice(1, 4) === "PNG") return "png";
+    if (s.slice(0, 4) === "RIFF" && s.slice(8, 12) === "WEBP") return "webp";
+    if (s.slice(0, 3) === "GIF") return "gif";
+    if (s.slice(0, 2) === "BM") return "bmp";
+    if (s.slice(0, 4) === "II*\u0000" || s.slice(0, 4) === "MM\u0000*") return "tiff";
+    if (s.slice(4, 8) === "ftyp") {
+      var b = s.slice(8, 12);
+      if (/^(heic|heix|heim|heis|hevc|hevx|mif1|msf1|heif)$/.test(b)) return "heic";
+      if (/^(avif|avis)$/.test(b)) return "avif";
+      return "mp4";
+    }
+    if (u8[0] === 0x1A && u8[1] === 0x45 && u8[2] === 0xDF && u8[3] === 0xA3) return "webm";
+    if (s.slice(0, 4) === "RIFF" && s.slice(8, 11) === "AVI") return "avi";
+    if (s.slice(0, 4) === "%PDF") return "pdf";
+    return "";
+  }
+  // Bloco EXIF do arquivo original, com orientação = 1 e sem a miniatura antiga
+  function exifBlock(buf) {
+    var u8 = new Uint8Array(buf), start = -1, end = -1;
+    if (u8[0] === 0xFF && u8[1] === 0xD8) {
+      var v = new DataView(buf), off = 2;
+      while (off + 4 <= u8.length && u8[off] === 0xFF) {
+        var mk = u8[off + 1], len = v.getUint16(off + 2);
+        if (mk === 0xE1 && u8[off + 4] === 0x45 && u8[off + 5] === 0x78 && u8[off + 6] === 0x69 && u8[off + 7] === 0x66) { start = off + 4; end = off + 2 + len; break; }
+        if (mk === 0xDA) break;
+        off += 2 + len;
+      }
+    } else {
+      for (var i = 0; i + 10 < u8.length; i++) {
+        if (u8[i] === 0x45 && u8[i + 1] === 0x78 && u8[i + 2] === 0x69 && u8[i + 3] === 0x66 && u8[i + 4] === 0 && u8[i + 5] === 0 &&
+          ((u8[i + 6] === 0x49 && u8[i + 7] === 0x49 && u8[i + 8] === 0x2A) || (u8[i + 6] === 0x4D && u8[i + 7] === 0x4D && u8[i + 9] === 0x2A))) { start = i; end = Math.min(u8.length, i + 65000); break; }
+      }
+    }
+    if (start < 0) return null;
+    var blk = u8.slice(start, end), dv = new DataView(blk.buffer), t = 6;
+    try {
+      var le = dv.getUint16(t) === 0x4949, i0 = t + dv.getUint32(t + 4, le), n = dv.getUint16(i0, le);
+      for (var k = 0; k < n; k++) {
+        var e = i0 + 2 + k * 12;
+        if (dv.getUint16(e, le) === 0x0112) dv.setUint16(e + 8, 1, le);
+      }
+      dv.setUint32(i0 + 2 + n * 12, 0, le);
+    } catch (err) { return null; }
+    return blk;
+  }
+  // Coloca o EXIF na JPEG gerada pelo navegador
+  function withExif(jpgBuf, blk) {
+    var j = new Uint8Array(jpgBuf);
+    if (!blk || blk.length > 65530 || j[0] !== 0xFF || j[1] !== 0xD8) return j;
+    var seg = new Uint8Array(4 + blk.length);
+    seg[0] = 0xFF; seg[1] = 0xE1; seg[2] = (blk.length + 2) >> 8; seg[3] = (blk.length + 2) & 255; seg.set(blk, 4);
+    var out = new Uint8Array(j.length + seg.length);
+    out.set(j.subarray(0, 2), 0); out.set(seg, 2); out.set(j.subarray(2), 2 + seg.length);
+    return out;
+  }
+
   function dist(a, b, c, d) {
     var R = 6371, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2);
     return 2 * R * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y));
@@ -278,7 +357,7 @@ var CORE = (function () {
     return best && best.km <= 80 ? best : null;
   }
 
-  return { toUTM: toUTM, dms: dms, parseCoords: parseCoords, parseExif: parseExif, findXyz: findXyz, nearest: nearest };
+  return { toUTM: toUTM, dms: dms, parseCoords: parseCoords, parseExif: parseExif, findXyz: findXyz, findMvhd: findMvhd, sniff: sniff, exifBlock: exifBlock, withExif: withExif, nearest: nearest };
 })();
 if (typeof module !== "undefined") module.exports = CORE;
 </script>
@@ -385,8 +464,48 @@ $("bgal").addEventListener("click", () => $("fgal").click());
 ["ffoto", "fvid", "fgal"].forEach(id => $(id).addEventListener("change", e => {
   const f = e.target.files && e.target.files[0]; e.target.value = "";
   if (!f) return;
-  if (/^video\//.test(f.type) || /\.(mp4|mov|3gp|webm)$/i.test(f.name)) handleVideo(f); else handlePhoto(f);
+  routeFile(f);
 }));
+const EXT = n => ((n || "").match(/\.([a-z0-9]+)$/i) || [, ""])[1].toLowerCase();
+async function routeFile(f) {
+  let sn = "";
+  try { sn = CORE.sniff(new Uint8Array(await f.slice(0, 32).arrayBuffer())); } catch (e) {}
+  const t = (f.type || "").toLowerCase(), e = EXT(f.name);
+  const fail = msg => { $("camst").innerHTML = ""; const b = document.createElement("span"); b.className = "warn"; b.textContent = msg; $("camst").appendChild(b); $("res").hidden = true; item = null; };
+  if (sn === "pdf" || /pdf/.test(t) || e === "pdf") return fail("PDF não é foto nem vídeo, então não dá para carimbar aqui. Nada foi salvo.");
+  if (sn === "tiff" || /^(dng|tif|tiff|cr2|cr3|nef|arw|orf|rw2|raf|srw|raw|psd)$/.test(e)) return fail("Este arquivo é RAW/DNG ou TIFF, que o navegador não consegue abrir. Nada foi salvo. Na câmera, tire em JPEG ou HEIF (Configurações > Formatos e opções avançadas).");
+  if (sn === "mp4" && /^image\//.test(t)) sn = "";
+  if (/^video\//.test(t) || sn === "mp4" || sn === "webm" || sn === "avi" || /^(mp4|m4v|mov|3gp|3g2|webm|mkv|avi|wmv|ts|mts|m2ts)$/.test(e)) return handleVideo(f);
+  if (sn === "heic" || /hei[cf]/.test(t) || /^(heic|heif|hif)$/.test(e)) return handlePhoto(f, "heic");
+  if (/^image\//.test(t) || sn || /^(jpe?g|jfif|png|webp|gif|avif|bmp)$/.test(e)) return handlePhoto(f, "image");
+  return fail("Não reconheci este arquivo como foto ou vídeo. Nada foi salvo.");
+}
+
+// ---------- bibliotecas (ficam no celular para funcionar sem internet) ----------
+const LOCAL_LIB = !inFrame && /^https?:$/.test(location.protocol) && !!document.querySelector('link[rel="manifest"]');
+const LIBS = {
+  heif: LOCAL_LIB ? "lib/libheif-bundle.js" : "https://cdn.jsdelivr.net/npm/libheif-js@1.19.8/libheif-wasm/libheif-bundle.js",
+  mb: LOCAL_LIB ? new URL("lib/mediabunny.min.mjs", location.href).href : "https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs",
+};
+let heifMod = null, mbMod = null;
+function loadScript(src) { return new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error("lib")); document.head.appendChild(sc); }); }
+async function loadHeif() { if (!heifMod) { if (!window.libheif) await loadScript(LIBS.heif); heifMod = window.libheif(); } return heifMod; }
+async function loadMB() { if (!mbMod) mbMod = await import(LIBS.mb); return mbMod; }
+const libFail = () => LOCAL_LIB ? "Não consegui carregar o leitor deste formato. Abra a página uma vez com internet para ela guardar tudo no celular." : "Este formato precisa de internet nesta versão da página.";
+
+async function decodeHeic(file) {
+  try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch (e) {}
+  let m;
+  try { m = await loadHeif(); } catch (e) { throw new Error(libFail()); }
+  const dec = new m.HeifDecoder();
+  const imgs = dec.decode(new Uint8Array(await file.arrayBuffer()));
+  if (!imgs || !imgs.length) throw new Error("Não consegui abrir esta foto HEIC.");
+  const im = imgs[0], w = im.get_width(), h = im.get_height();
+  const data = new ImageData(w, h);
+  await new Promise((res, rej) => im.display(data, d => d ? res() : rej(new Error("Não consegui abrir esta foto HEIC."))));
+  try { imgs.forEach(x => x.free && x.free()); } catch (e) {}
+  return await createImageBitmap(data);
+}
 
 let item = null; // {file, kind, canvas, data, base}
 
@@ -483,13 +602,15 @@ const isGreen = d => d[3] === 255 && Math.abs(d[0]) <= 8 && Math.abs(d[1] - 168)
 const near = (a, b) => Math.abs(a[0] - b[0]) <= 24 && Math.abs(a[1] - b[1]) <= 24 && Math.abs(a[2] - b[2]) <= 24;
 
 function refreshItem() {
-  if (!item || item.kind === "gravado") return;
+  if (!item || item.kind === "gravado" || item.busy) return;
+  if (item.kind === "foto" && !item.full && !item.down) return;
   try {
     const sd = stampData(item.file, item.meta, item.extra);
-    if (item.src) render(item.src, item.w, item.h, sd.lines);
+    if (item.kind === "video" && item.out) { item.out = null; setVideoButtons(); }
+    if (item.src) render(item.src, item.w, item.h, sd.lines, !!item.down);
     else { const cv = $("prev"), c = cv.getContext("2d"); c.fillStyle = "#14261c"; c.fillRect(0, 0, cv.width, cv.height); lastMark = drawStamp(c, cv.width, cv.height, sd.lines); }
     item.data = sd;
-    $("resinfo").textContent = (item.kind === "foto" ? item.w + " × " + item.h + " px, tamanho original mantido. " : "O vídeo fica intacto. ") + (sd.p ? "Carimbo atualizado com " + sd.p.src.toLowerCase() + "." : "");
+    $("resinfo").textContent = (item.kind === "foto" ? (item.down ? "Tamanho reduzido a pedido: " + $("prev").width + " × " + $("prev").height + " px. " : item.w + " × " + item.h + " px, resolução original mantida. ") : "Toque em Gravar o carimbo no vídeo para fazer a cópia carimbada. ") + (sd.p ? "Carimbo atualizado com " + sd.p.src.toLowerCase() + "." : "");
   } catch (e) {}
 }
 
@@ -520,7 +641,12 @@ function renderAt(base, w, h, lines) {
   return true;
 }
 // Desenha no tamanho original; se o celular não aguentar, tenta tamanhos menores
-function render(base, w, h, lines) {
+// allowDown: só quando ele escolhe "Fazer em tamanho menor"
+function render(base, w, h, lines, allowDown) {
+  if (!allowDown) {
+    if (renderAt(base, w, h, lines)) { lastScale = 1; return $("prev"); }
+    throw new Error("canvas");
+  }
   const tries = [1];
   const mp = w * h / 1e6;
   if (mp > 24) tries.push(Math.sqrt(24 / mp));
@@ -533,29 +659,40 @@ function render(base, w, h, lines) {
   throw new Error("canvas");
 }
 
+const usedNames = {};
 function baseName(when) {
   const s = v => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
   const c = s($("cli").value.trim()) || "obra";
   const d = when;
-  return "obra_" + c + "_" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+  let b = "obra_" + c + "_" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+  usedNames[b] = (usedNames[b] || 0) + 1;
+  return usedNames[b] > 1 ? b + "-" + usedNames[b] : b;
 }
 
-async function handlePhoto(file) {
-  $("camst").textContent = "Preparando a foto…";
-  let meta = {};
-  try { meta = CORE.parseExif(await readHead(file, 262144)); } catch (e) { meta = {}; }
+async function handlePhoto(file, kind) {
+  $("camst").textContent = kind === "heic" ? "Abrindo a foto HEIC, pode levar alguns segundos…" : "Preparando a foto…";
+  $("prog").hidden = true; $("qinfo").textContent = "";
+  let meta = {}, exif = null;
+  try {
+    const head = await readHead(file, kind === "heic" ? 1048576 : 262144);
+    exif = CORE.exifBlock(head);
+    meta = CORE.parseExif(head);
+    if (meta.lat == null && meta.date == null && exif) { const j = new Uint8Array(10 + exif.length); j.set([0xFF, 0xD8, 0xFF, 0xE1, (exif.length + 2) >> 8, (exif.length + 2) & 255]); j.set(exif, 6); meta = CORE.parseExif(j.buffer); }
+  } catch (e) { meta = meta || {}; }
   if (meta.lat == null && $("man").value && !cur) useManual(true);
   let bmp;
-  try { bmp = await loadBitmap(file); } catch (e) { $("camst").textContent = "Não consegui abrir esta imagem. Use o formato JPEG na câmera."; return; }
+  try { bmp = kind === "heic" ? await decodeHeic(file) : await loadBitmap(file); }
+  catch (e) { $("camst").textContent = (e && e.message && e.message.length > 10 ? e.message : "Não consegui abrir esta imagem.") + " Nada foi salvo."; $("res").hidden = true; item = null; return; }
   const w = bmp.width, h = bmp.height;
   const sd = stampData(file, meta);
-  try { render(bmp, w, h, sd.lines); }
-  catch (e) { $("camst").textContent = "Este celular não conseguiu desenhar o carimbo nesta foto (" + w + "×" + h + "). Use a resolução de 12 MP na câmera e tente de novo."; return; }
-  item = { file: file, kind: "foto", base: baseName(sd.when), data: sd, src: bmp, w: w, h: h, meta: meta, extra: null };
+  let full = true;
+  try { render(bmp, w, h, sd.lines); } catch (e) { full = false; }
+  item = { file: file, kind: "foto", fmt: kind, base: baseName(sd.when), data: sd, src: bmp, w: w, h: h, meta: meta, extra: null, exif: exif, full: full };
+  $("sdown").hidden = full; $("sjpg").disabled = !full; $("spng").disabled = !full; $("sshare").disabled = !full;
   $("restit").textContent = "Foto com carimbo";
-  $("sjpg").textContent = "Salvar com carimbo"; $("spng").hidden = false; $("sorig").hidden = false;
+  $("sjpg").textContent = "Salvar com carimbo (JPEG qualidade máxima)"; $("spng").textContent = "Salvar em PNG (sem perda)"; $("spng").hidden = false; $("sorig").hidden = false;
   const cvp = $("prev");
-  $("resinfo").textContent = (lastScale < 1 ? "A foto de " + w + " × " + h + " px era grande demais para o navegador; o carimbo foi feito em " + cvp.width + " × " + cvp.height + " px. Para manter o tamanho original, use 12 MP na câmera. " : w + " × " + h + " px (" + (w * h / 1e6).toFixed(1) + " MP), tamanho original mantido. ") +
+  $("resinfo").textContent = (!full ? "Este celular não conseguiu desenhar o carimbo na foto inteira (" + w + " × " + h + " px). Nada foi salvo. Para manter a resolução, use 12 MP na câmera. Se aceitar perder resolução, toque em Fazer em tamanho menor. " : w + " × " + h + " px (" + (w * h / 1e6).toFixed(1) + " MP), resolução original mantida" + (kind === "heic" ? ", foto HEIC salva como JPEG" : "") + ". ") +
     (meta.lat != null ? "Coordenadas tiradas da própria foto." : sd.p ? "Coordenadas: " + sd.p.src.toLowerCase() + "." : "Sem coordenadas: ligue a localização na câmera, pegue o GPS ou digite.");
   $("res").hidden = false; $("camst").textContent = "";
   $("res").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -563,12 +700,18 @@ async function handlePhoto(file) {
 
 async function handleVideo(file) {
   $("camst").textContent = "Lendo o vídeo…";
+  $("prog").hidden = true; $("qinfo").textContent = "";
   let meta = {};
   try {
     const head = new Uint8Array(await readHead(file, 1048576));
-    let g = CORE.findXyz(head);
-    if (!g && file.size > 1048576) g = CORE.findXyz(new Uint8Array(await file.slice(Math.max(0, file.size - 4194304)).arrayBuffer()));
+    let tail = null;
+    let g = CORE.findXyz(head), dt = CORE.findMvhd(head);
+    if ((!g || !dt) && file.size > 1048576) {
+      tail = new Uint8Array(await file.slice(Math.max(0, file.size - 4194304)).arrayBuffer());
+      g = g || CORE.findXyz(tail); dt = dt || CORE.findMvhd(tail);
+    }
     if (g) meta = { lat: g.lat, lon: g.lon, srcName: "GPS do vídeo" };
+    if (dt) { const o = -dt.getTimezoneOffset(), sg = o < 0 ? "-" : "+", a = Math.abs(o); meta.date = dt.getFullYear() + ":" + pad(dt.getMonth() + 1) + ":" + pad(dt.getDate()) + " " + pad(dt.getHours()) + ":" + pad(dt.getMinutes()) + ":" + pad(dt.getSeconds()); meta.offset = sg + pad(Math.floor(a / 60)) + ":" + pad(a % 60); }
   } catch (e) {}
   if (meta.lat == null && $("man").value && !cur) useManual(true);
   const url = URL.createObjectURL(file);
@@ -580,18 +723,105 @@ async function handleVideo(file) {
     await new Promise(res => { vid.onseeked = res; vid.currentTime = Math.min(0.5, (vid.duration || 1) / 2); setTimeout(res, 4000); });
   } catch (e) { ok = false; }
   const dur = vid.duration && isFinite(vid.duration) ? Math.round(vid.duration) : null;
-  const extra = [["Vídeo", (dur != null ? Math.floor(dur / 60) + ":" + pad(dur % 60) + " min · " : "") + (vid.videoWidth ? vid.videoWidth + "×" + vid.videoHeight + " · " : "") + fmtNum(file.size / 1048576, 1) + " MB"]];
+  const extra = [["Vídeo", (dur != null ? Math.floor(dur / 60) + ":" + pad(dur % 60) + " min" : "") + (vid.videoWidth ? " · " + vid.videoWidth + "×" + vid.videoHeight : "")]];
   const sd = stampData(file, meta, extra);
   if (ok && vid.videoWidth) { try { render(vid, vid.videoWidth, vid.videoHeight, sd.lines); } catch (e) { ok = false; } }
   if (!ok || !vid.videoWidth) { const cv = $("prev"); cv.width = 1920; cv.height = 1080; const c = cv.getContext("2d"); c.fillStyle = "#14261c"; c.fillRect(0, 0, 1920, 1080); lastMark = drawStamp(c, 1920, 1080, sd.lines); }
-  item = { file: file, kind: "video", base: baseName(sd.when), data: sd, meta: meta, url: url, src: ok && vid.videoWidth ? vid : null, w: vid.videoWidth || 1920, h: vid.videoHeight || 1080, extra: extra };
-  $("restit").textContent = "Vídeo: capa com carimbo";
-  $("sjpg").textContent = "Salvar capa com carimbo"; $("spng").hidden = true; $("sorig").hidden = false;
-  $("resinfo").textContent = "O vídeo fica intacto. Salve o original e a capa ou a ficha com os dados." + (meta.lat != null ? " Coordenadas tiradas do próprio vídeo." : "");
+  item = { file: file, kind: "video", base: baseName(sd.when), data: sd, meta: meta, url: url, src: ok && vid.videoWidth ? vid : null, w: vid.videoWidth || 1920, h: vid.videoHeight || 1080, extra: extra, out: null, playable: ok && !!vid.videoWidth };
+  $("restit").textContent = "Vídeo com carimbo";
+  $("sdown").hidden = true; $("sjpg").disabled = false; $("spng").disabled = false; $("sshare").disabled = false;
+  setVideoButtons();
+  $("resinfo").textContent = "A imagem acima mostra como fica o carimbo. Toque em Gravar o carimbo no vídeo: a página faz uma cópia carimbada com a mesma resolução, os mesmos quadros por segundo e o mesmo som." + (meta.lat != null ? " Coordenadas tiradas do próprio vídeo." : "");
   $("res").hidden = false; $("camst").textContent = "";
   $("res").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
+function setVideoButtons() {
+  if (!item || item.kind !== "video") return;
+  $("sjpg").textContent = item.out ? "Salvar vídeo com carimbo" : "Gravar o carimbo no vídeo";
+  $("spng").textContent = "Salvar capa com carimbo (JPEG)"; $("spng").hidden = false; $("sorig").hidden = false;
+}
 
+// ---------- carimbar vídeo: decodifica e regrava quadro a quadro (WebCodecs) ----------
+const mbps = b => fmtNum(b / 1e6, 1) + " Mbps";
+async function videoInfo(MB, src) {
+  const inp = new MB.Input({ source: src, formats: MB.ALL_FORMATS });
+  const vt = await inp.getPrimaryVideoTrack(), at = await inp.getPrimaryAudioTrack();
+  const out = { inp: inp, vt: vt, at: at, dur: await inp.computeDuration() };
+  if (vt) { const st = await vt.computePacketStats(300); out.w = vt.displayWidth; out.h = vt.displayHeight; out.fps = st.averagePacketRate; out.vbr = st.averageBitrate; out.vcodec = vt.codec; }
+  if (at) { out.acodec = at.codec; out.ch = at.numberOfChannels; out.sr = at.sampleRate; try { out.abr = (await at.computePacketStats(300)).averageBitrate; } catch (e) {} }
+  return out;
+}
+function infoLine(i) {
+  if (!i.vt) return "sem vídeo";
+  return i.w + "×" + i.h + " · " + fmtNum(i.fps || 0, 1) + " qps · " + (i.vcodec || "?").toUpperCase() + " " + mbps(i.vbr || 0) +
+    (i.at ? " · som " + (i.acodec || "?").toUpperCase() + " " + (i.ch || "?") + " canais " + Math.round((i.sr || 0) / 1000) + " kHz" : " · sem som");
+}
+async function stampVideo() {
+  if (!window.VideoEncoder || !window.VideoDecoder) { $("qinfo").textContent = "Este navegador não tem o recurso para regravar vídeo. Atualize o Chrome. Nada foi salvo."; return; }
+  let MB;
+  try { MB = await loadMB(); } catch (e) { $("qinfo").textContent = libFail() + " Nada foi salvo."; return; }
+  item.busy = true; $("sjpg").disabled = true; $("prog").hidden = false; $("prog").value = 0;
+  $("qinfo").textContent = "Lendo o vídeo…";
+  try {
+    const src = await videoInfo(MB, new MB.BlobSource(item.file));
+    if (!src.vt) throw new Error("Não achei imagem neste vídeo.");
+    if (!(await src.vt.canDecode())) throw new Error("Este celular não consegue ler o formato deste vídeo (" + (src.vcodec || "desconhecido").toUpperCase() + ") no navegador.");
+    const W = src.w, H = src.h;
+    const minBr = W * H >= 7e6 ? 45e6 : W * H >= 3.5e6 ? 35e6 : W * H >= 1.9e6 ? 16e6 : W * H >= 0.9e6 ? 10e6 : 6e6;
+    const br = Math.round(Math.min(120e6, Math.max(minBr, (src.vbr || 0) * 1.3)));
+    const order = [src.vcodec, "hevc", "avc", "vp9", "av1"].filter((c, i, a) => c && a.indexOf(c) === i && ["avc", "hevc", "vp9", "av1"].includes(c));
+    let codec = null;
+    for (const c of order) { try { if (await MB.canEncodeVideo(c, { width: W, height: H, bitrate: br })) { codec = c; break; } } catch (e) {} }
+    if (!codec) throw new Error("Este celular não consegue gravar vídeo em " + W + "×" + H + " no navegador.");
+    const est = br * (src.dur || 0) / 8;
+    if (est > 2.2e9) throw new Error("Este vídeo é longo demais para carimbar no celular de uma vez (a cópia teria uns " + fmtNum(est / 1e9, 1) + " GB). Corte o vídeo em partes de até " + Math.max(1, Math.floor(2e9 * 8 / br / 60)) + " minutos no editor da Galeria e carimbe cada parte.");
+    // carimbo fixo, desenhado uma vez
+    const layer = document.createElement("canvas"); layer.width = W; layer.height = H;
+    const mark = drawStamp(layer.getContext("2d"), W, H, item.data.lines);
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d");
+    const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: "in-memory" }), target: new MB.BufferTarget() });
+    const conv = await MB.Conversion.init({
+      input: src.inp, output: output, tracks: "primary",
+      video: { codec: codec, bitrate: br, forceTranscode: true, allowTransformationMetadata: false, processedWidth: W, processedHeight: H,
+        process: sample => { sample.draw(ctx, 0, 0, W, H); ctx.drawImage(layer, 0, 0); return cv; } },
+      audio: {},
+    });
+    if (!conv.isValid) throw new Error("Não dá para regravar este vídeo aqui: " + conv.discardedTracks.map(d => d.reason).join(", "));
+    const audioLost = src.at && !conv.utilizedTracks.some(t => t.type === "audio");
+    let wake = null; try { wake = await navigator.wakeLock.request("screen"); } catch (e) {}
+    const t0 = Date.now();
+    conv.onProgress = p => { $("prog").value = p; $("qinfo").textContent = "Gravando o carimbo em cada quadro… " + Math.round(p * 100) + "% · deixe a tela ligada nesta página"; };
+    await conv.execute();
+    try { wake && wake.release(); } catch (e) {}
+    const blob = new Blob([output.target.buffer], { type: "video/mp4" });
+    // confere o resultado: abre o vídeo novo e olha o primeiro quadro
+    const res = await videoInfo(MB, new MB.BlobSource(blob));
+    let stamped = false;
+    try {
+      const sink = new MB.VideoSampleSink(res.vt);
+      const smp = await sink.getSample(await res.vt.getFirstTimestamp());
+      const t = document.createElement("canvas"); t.width = W; t.height = H; const c = t.getContext("2d", { willReadFrequently: true });
+      smp.draw(c, 0, 0, W, H); smp.close();
+      const d = c.getImageData(mark.mx, mark.my, 1, 1).data;
+      stamped = Math.abs(d[0]) < 40 && Math.abs(d[1] - 168) < 40 && Math.abs(d[2] - 98) < 40;
+    } catch (e) {}
+    if (!stamped) throw new Error("A cópia saiu sem o carimbo visível. Nada foi salvo.");
+    if (res.w !== W || res.h !== H) throw new Error("A cópia saiu com outra resolução. Nada foi salvo.");
+    item.out = new File([blob], item.base + "_carimbo.mp4", { type: "video/mp4" });
+    $("qinfo").textContent = "";
+    const q = $("qinfo");
+    const l1 = document.createElement("div"); l1.textContent = "Original: " + infoLine(src) + " · " + fmtNum(item.file.size / 1048576, 1) + " MB";
+    const l2 = document.createElement("div"); l2.textContent = "Com carimbo: " + infoLine(res) + " · " + fmtNum(blob.size / 1048576, 1) + " MB · feito em " + fmtClock((Date.now() - t0) / 1000) + " min";
+    q.appendChild(l1); q.appendChild(l2);
+    if (audioLost) { const l3 = document.createElement("div"); l3.className = "warn"; l3.textContent = "O som deste vídeo não pôde ser copiado: a cópia ficou sem som."; q.appendChild(l3); }
+    setVideoButtons();
+  } catch (e) {
+    $("qinfo").textContent = (e && e.message ? e.message : "Não consegui regravar este vídeo.") + (/Nada foi salvo/.test(e && e.message) ? "" : " Nada foi salvo.");
+  } finally {
+    item.busy = false; $("sjpg").disabled = false; $("prog").hidden = true;
+  }
+}
 
 // ---------- gravar vídeo com carimbo ----------
 const REC = { stream: null, vid: null, mr: null, chunks: [], raf: 0, t0: 0, q: "1080", stampCv: null, stampAt: 0, w: 0, h: 0, mime: "" };
@@ -670,7 +900,7 @@ function startRec() {
   REC.stream.getAudioTracks().forEach(t => out.addTrack(t));
   REC.mime = pickMime() || "";
   const px = REC.w * REC.h;
-  const bps = px > 4e6 ? 40e6 : px > 1.5e6 ? 16e6 : 8e6;
+  const bps = px > 4e6 ? 60e6 : px > 1.5e6 ? 24e6 : 12e6;
   try { REC.mr = new MediaRecorder(out, REC.mime ? { mimeType: REC.mime, videoBitsPerSecond: bps, audioBitsPerSecond: 192000 } : { videoBitsPerSecond: bps }); }
   catch (e) { try { REC.mr = new MediaRecorder(out); } catch (e2) { toast("Não consegui iniciar a gravação neste celular.", 7000); return; } }
   REC.chunks = [];
@@ -707,6 +937,17 @@ $("recgo").addEventListener("click", () => { if (REC.mr) { try { REC.mr.stop(); 
 $("recq").addEventListener("click", async () => { if (REC.mr) return; REC.q = REC.q === "2160" ? "1080" : "2160"; $("recq").textContent = REC.q === "2160" ? "4K" : "1080p"; recMsg("Trocando a resolução…"); $("recgo").disabled = true; await startStream(); });
 $("recx").addEventListener("click", () => { if (REC.mr) return; stopStream(); $("rec").hidden = true; });
 document.addEventListener("visibilitychange", () => { if (document.hidden && REC.mr) { try { REC.mr.stop(); } catch (e) {} toast("A gravação parou porque a tela saiu da página.", 7000); } });
+
+$("sdown").addEventListener("click", () => {
+  if (!item || item.kind !== "foto") return;
+  try {
+    render(item.src, item.w, item.h, item.data.lines, true);
+    item.down = true; $("sdown").hidden = true; $("sjpg").disabled = false; $("spng").disabled = false; $("sshare").disabled = false;
+    const resi = document.createElement("span"); resi.className = "warn";
+    resi.textContent = "Tamanho reduzido a pedido: " + $("prev").width + " × " + $("prev").height + " px (o original tem " + item.w + " × " + item.h + "). ";
+    $("resinfo").textContent = ""; $("resinfo").appendChild(resi);
+  } catch (e) { toast("Nem em tamanho menor este celular conseguiu desenhar o carimbo.", 7000); }
+});
 
 // ---------- salvar ----------
 let dl = null;
@@ -749,14 +990,21 @@ async function stampedBlob(type, q) {
   return b;
 }
 
+async function photoJpeg() {
+  const b = await stampedBlob("image/jpeg", 1);
+  if (!item.exif || item.down) return b;
+  return new Blob([CORE.withExif(await b.arrayBuffer(), item.exif)], { type: "image/jpeg" });
+}
 $("sjpg").addEventListener("click", async () => {
   if (!item) return;
   if (item.kind === "gravado") { await save(item.file, item.file.name); return; }
-  try { const b = await stampedBlob("image/jpeg", 0.95); await save(b, item.base + (item.kind === "video" ? "_capa" : "") + "_carimbo.jpg"); }
+  if (item.kind === "video") { if (item.out) await save(item.out, item.out.name); else await stampVideo(); return; }
+  try { const b = await photoJpeg(); await save(b, item.base + "_carimbo.jpg"); }
   catch (e) { toast(e && e.message === "semcarimbo" ? "O arquivo saiu sem o carimbo neste celular. Tente Salvar em PNG ou use 12 MP na câmera." : "Não consegui gerar a imagem com carimbo. Tente Salvar em PNG.", 8000); }
 });
 $("spng").addEventListener("click", async () => {
   if (!item) return;
+  if (item.kind === "video") { try { await save(await stampedBlob("image/jpeg", 1), item.base + "_capa_carimbo.jpg"); } catch (e) { toast("Não consegui gerar a capa.", 6000); } return; }
   toast("Gerando PNG, pode levar alguns segundos…", 8000);
   try { const b = await stampedBlob("image/png"); await save(b, item.base + "_carimbo.png"); }
   catch (e) { toast("Não consegui gerar o PNG.", 6000); }
@@ -780,14 +1028,15 @@ $("sshare").addEventListener("click", async () => {
   if (!item) return;
   try {
     const files = [];
-    if (item.kind === "foto") files.push(new File([await stampedBlob("image/jpeg", 0.95)], item.base + "_carimbo.jpg", { type: "image/jpeg" }));
+    if (item.kind === "foto") files.push(new File([await photoJpeg()], item.base + "_carimbo.jpg", { type: "image/jpeg" }));
     else if (item.kind === "gravado") files.push(item.file);
-    else { files.push(new File([await stampedBlob("image/jpeg", 0.95)], item.base + "_capa_carimbo.jpg", { type: "image/jpeg" })); files.push(item.file); }
+    else if (item.out) files.push(item.out);
+    else { toast("Primeiro toque em Gravar o carimbo no vídeo.", 6000); return; }
     if (!navigator.canShare({ files })) throw new Error("x");
     await navigator.share({ files, title: item.base });
   } catch (e) { if (!e || e.name !== "AbortError") toast("Não deu para compartilhar daqui. Use Salvar.", 6000); }
 });
-if (!inFrame && location.protocol === "https:" && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (!inFrame && (location.protocol === "https:" || location.hostname === "localhost") && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 $("savehint").textContent = inFrame ? "Os arquivos vão para a pasta Downloads do celular (aparecem na Galeria)." : "Os arquivos vão para a pasta Downloads do celular. Compartilhar envia para WhatsApp, Drive ou Galeria.";
 }
 </script>
